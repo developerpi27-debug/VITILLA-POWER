@@ -9944,12 +9944,27 @@ function bcWmFit(){
   w.style.fontSize=fs+'px';w.style.right=Math.round(W*0.02)+'px';w.style.bottom=Math.round(W*0.02)+'px';w.style.padding=Math.round(fs*0.3)+'px '+Math.round(fs*0.5)+'px';
 }
 // Un cuadro del video de salida: camara (rellena el 16:9, igual que en tu Pantalla) + graficos en el orden del layout
+// Dibuja justo cuando la camara entrega un cuadro nuevo (requestVideoFrameCallback) en vez de solo por temporizador: con el temporizador unos cuadros
+// de la camara se repetian y otros se saltaban, y el espectador veia el video "a tirones" apenas se activaba un grafico. El temporizador queda de respaldo
+// (camara apagada, mosaico, graficos que cambian sin video nuevo).
+function bcCmpTick(){var b=_BC.burn;if(b&&b.vfcT&&performance.now()-b.vfcT<130)return;bcCmpDraw();}
+function bcCmpVfc(b){
+  var v=b&&b.video;if(!v||!v.requestVideoFrameCallback)return;
+  var cb=function(){
+    if(_BC.burn!==b||!b.on)return;
+    var n=performance.now();
+    if(!b.vfcT||n-b.vfcT>=1000/bcFps()*0.85){b.vfcT=n;try{bcCmpDraw();}catch(e){}}
+    try{v.requestVideoFrameCallback(cb);}catch(e){}
+  };
+  try{v.requestVideoFrameCallback(cb);}catch(e){}
+}
 function bcCmpDraw(){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return;
   var ctx=b.ctx,cw=b.cw,ch=b.ch,v=b.video,_t=performance.now();
   if(b.lt){b.dl=b.dl?b.dl*0.85+(_t-b.lt)*0.15:(_t-b.lt);}b.lt=_t;   // intervalo real entre cuadros (se alarga si el celular va saturado)
   try{
-    ctx.fillStyle='#000';ctx.fillRect(0,0,cw,ch);
+    // el video de la camara cubre todo el lienzo: solo se pinta el fondo negro cuando NO se va a dibujar la camara (ahorra un relleno de pantalla completa por cuadro)
+    if(_BC.mosaic||_BC.camOff||cmBaseHidden()||!(v&&v.videoWidth>0)){ctx.fillStyle='#000';ctx.fillRect(0,0,cw,ch);}
     if(_BC.mosaic){bcMosDraw(ctx,cw,ch,b);}   // mosaico al aire: todas las camaras
     else if(_BC.camOff||cmBaseHidden()){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
     else if(v&&v.videoWidth>0){var sc=Math.max(cw/v.videoWidth,ch/v.videoHeight),dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}
@@ -10031,7 +10046,7 @@ async function bcCmpStart(){
     _BC.burn=b;
     window.addEventListener('message',bcCmpMsg);
     bcCmpSync();bcCmpDraw();
-    b.tk=bcTicker(bcCmpDraw,bcFpsTick());
+    b.tk=bcTicker(bcCmpTick,bcFpsTick());bcCmpVfc(b);
     // diagnostico: si algo dejo el canvas "contaminado" (imagen sin CORS) el navegador manda video NEGRO; se detecta y se avisa
     var chk=function(){try{b.ctx.getImageData(0,0,1,1);b.tainted=false;}catch(e){b.tainted=true;}};
     b.chk1=setTimeout(chk,5000);b.chk2=setTimeout(chk,20000);
@@ -10188,6 +10203,7 @@ async function bcStart(gid){
   function reset(){if(btn){btn.disabled=false;btn.innerHTML='&#128308; Iniciar transmisión';}}
   var cam=fv('bc-cam')||'environment',res=fv('bc-res')||'720',mic=!!(document.getElementById('bc-mic')||{}).checked,rec=!!(document.getElementById('bc-rec')||{}).checked;
   var dims={'480':[854,480],'720':[1280,720],'1080':[1920,1080]}[res]||[1280,720];
+  if(window.innerHeight>window.innerWidth)toast('Consejo: inicia la transmisión con el celular en HORIZONTAL. Si la inicias en vertical (o lo giras durante el en vivo) el video puede salir pequeño en YouTube.','info');
   var burnSel=!!(document.getElementById('bc-burn')||{}).checked;
   var ytSel=fv('bc-yt')||'',ytOpt={title:(fv('bc-ytt')||'').trim(),privacy:fv('bc-ytp')||'public',kids:fv('bc-ytk')||'no',mon:ytMonRead('bc-yt'),thumb:_YT.thumbS||''};
   var stream,dev=fv('bc-dev')||'';
@@ -10274,7 +10290,7 @@ function bcEcoSet(on,auto){
   var b=_BC.burn;
   if(b&&b.on&&b.mode==='canvas'){
     try{if(b.tk)b.tk.stop();}catch(e){}
-    b.tk=bcTicker(bcCmpDraw,bcFpsTick());
+    b.tk=bcTicker(bcCmpTick,bcFpsTick());
     bcCmpSync();Object.keys(b.items||{}).forEach(function(k){bcCmpTell(b.items[k],'cfg');});
   }
   _BC.heat={n:0,ok:0,hot:false,last:0};
@@ -10314,7 +10330,7 @@ async function bcFpsSet(n){
   var b=_BC.burn;
   if(b&&b.on&&b.mode==='canvas'){
     try{if(b.tk)b.tk.stop();}catch(e){}
-    b.tk=bcTicker(bcCmpDraw,bcFpsTick());
+    b.tk=bcTicker(bcCmpTick,bcFpsTick());
     bcCmpSync();Object.keys(b.items||{}).forEach(function(k){bcCmpTell(b.items[k],'cfg');});
   }
   _BC.heat={n:0,ok:0,hot:false,last:0};
@@ -11149,12 +11165,13 @@ function bcMount(){
   var old=document.getElementById('bc-float');if(old)old.remove();
   var pos={};try{pos=JSON.parse(localStorage.getItem('vp_bc_pos')||'{}');}catch(e){}
   var el=document.createElement('div');el.id='bc-float';el.className='bcf';
-  el.style.right=(pos.r!=null?pos.r:10)+'px';el.style.bottom=(pos.b!=null?pos.b:84)+'px';
+  el.style.right=(pos.r!=null?pos.r:10)+'px';el.style.bottom=(pos.b!=null?pos.b:84)+'px';el.style.maxHeight=(window.innerHeight-12)+'px';el.style.overflowY='auto';
   el.innerHTML='<div class="bcf-bar" id="bcf-drag"><span class="bcf-dot"></span><b id="bcf-st">EN VIVO</b><span id="bcf-ytb" style="display:none;font-size:11px;font-weight:800;margin-left:6px"></span><span id="bcf-tm">00:00</span><button class="bcf-min" id="bcf-min" title="Minimizar">&#8211;</button></div>'
     +'<div id="bcf-heat" class="bcf-heat" style="display:none"></div><video id="bcf-v" muted autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></video><div id="bcf-cams" class="bcf-cams"></div>'
     +'<div class="bcf-btns"><button id="bcf-mic" title="Micrófono">&#127908;</button><button id="bcf-flip" title="Cambiar cámara">&#128260;</button><button id="bcf-cam" title="Apagar / encender la cámara" onclick="bcCamToggle()">&#128249;</button><button id="bcf-camb" title="Cámaras: enlazar y elegir la toma al aire">&#128247;</button><button id="bcf-scr" title="Pantalla: gráficos que ven los espectadores">&#129513;</button><button id="bcf-yt" title="YouTube: enviar esta transmisión a YouTube">&#128250;</button><button id="bcf-fps" title="Cuadros por segundo" style="font-size:11px;font-weight:800" onclick="bcFpsOpenM()">FPS</button><button id="bcf-tips" title="Consejos: que el celular no se caliente" onclick="bcHeatTips()">&#128161;</button><button id="bcf-end" class="bcf-stop" title="Finalizar transmisión">&#9209;</button></div>';
   document.body.appendChild(el);
   try{bcFpsUi();}catch(e){}
+  setTimeout(bcFloatFit,50);
   var v=document.getElementById('bcf-v');v.srcObject=_BC.stream;try{v.play();}catch(e){}
   document.getElementById('bcf-scr').onclick=bcOpenStage;
   camStyles();document.getElementById('bcf-camb').onclick=camOpenM;camRender();
@@ -11179,6 +11196,20 @@ function bcMount(){
     bar.addEventListener('pointermove',mv);bar.addEventListener('pointerup',up);bar.addEventListener('pointercancel',up);
   });
 }
+// Al girar el celular (o cambiar el tamano de la ventana) el recuadro quedaba fuera de la pantalla. Ahora se ajusta a la pantalla y, si no cabia
+// completo, se CENTRA. Si es mas alto que la pantalla, se puede deslizar por dentro.
+function bcFloatFit(){
+  var el=document.getElementById('bc-float');if(!el)return;
+  var vw=window.innerWidth,vh=window.innerHeight;
+  el.style.maxHeight=(vh-12)+'px';el.style.overflowY='auto';
+  var r=el.getBoundingClientRect();
+  var fuera=r.left<0||r.top<0||r.right>vw+1||r.bottom>vh+1;
+  if(fuera){
+    var rr=Math.max(0,Math.round((vw-r.width)/2)),bb=Math.max(0,Math.round((vh-r.height)/2));
+    el.style.right=rr+'px';el.style.bottom=bb+'px';
+  }
+}
+(function(){var t=0,f=function(){clearTimeout(t);t=setTimeout(bcFloatFit,250);};window.addEventListener('resize',f);window.addEventListener('orientationchange',f);})();
 function bcShowPanel(){var e=document.getElementById('bc-float');if(e){e.classList.remove('bcf-mini');}else if(_BC.id)bcMount();}
 // Estado del microfono reflejado en la ventanita flotante Y en la Pantalla
 function bcMicRefresh(){
