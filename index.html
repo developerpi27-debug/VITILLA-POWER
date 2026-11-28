@@ -9804,7 +9804,7 @@ async function bcBurnStart(){
     var t=cap.getVideoTracks()[0];
     try{var rt=await RestrictionTarget.fromElement(host);await t.restrictTo(rt);}
     catch(e){fail('El navegador no pudo capturar el escenario ('+(e&&e.name||'error')+'). Elige "Esta pestaña" y usa Chrome o Edge actualizado.');return;}
-    try{t.contentHint='motion';}catch(e){}
+    try{t.contentHint='detail';}catch(e){}   // 'detail' = mantener la RESOLUCION (si falta potencia baja los cuadros, no el tamano): un cambio de tamano a mitad de transmision deja el video de YouTube chiquito
     var snd=bcVideoSender();if(!snd){fail('No hay envío de video activo.');return;}
     var prev=snd.track;
     await snd.replaceTrack(t);
@@ -10024,7 +10024,7 @@ async function bcCmpStart(){
     v.srcObject=new MediaStream([cur]);try{await v.play();}catch(e){}
     out=cv.captureStream(60);var t=out.getVideoTracks()[0];
     if(!t){fail('Este dispositivo no pudo crear el video con gráficos.');return;}
-    try{t.contentHint='motion';}catch(e){}
+    try{t.contentHint='detail';}catch(e){}   // 'detail' = mantener la RESOLUCION (si falta potencia baja los cuadros, no el tamano): un cambio de tamano a mitad de transmision deja el video de YouTube chiquito
     var snd=bcVideoSender();if(!snd){fail('No hay envío de video activo.');return;}
     prev=snd.track;
     var b={on:true,mode:'canvas',host:host,video:v,cv:cv,ctx:ctx,out:out,track:t,items:{},cw:cw,ch:ch,fps:BCC_FPS,tainted:false};
@@ -10260,7 +10260,9 @@ function bcEncApply(){
     if(f>30)base=Math.round(base*1.5);
     var ad=_BC.adapt||0;   // 0 normal · 1 y 2 = la subida / el celular no daban abasto: menos resolucion y bitrate (ver bcAdapt)
     p.encodings[0].maxBitrate=Math.round((_BC.eco?Math.min(base,1500000):base)/[1,1.6,3][ad]);
-    p.encodings[0].scaleResolutionDownBy=(_BC.burn&&_BC.burn.on&&_BC.burn.mode==='canvas')?1:[1,1.5,2][ad];   // con graficos en el video se reduce el propio lienzo (ver bcAdapt)
+    p.encodings[0].scaleResolutionDownBy=1;   // el tamano del video NO cambia nunca a mitad de transmision (YouTube lo muestra chiquito dentro de un recuadro negro)
+    try{p.degradationPreference='maintain-resolution';}catch(x){}
+    try{if(snd.track)snd.track.contentHint='detail';}catch(x){}
     p.encodings[0].maxFramerate=f;
     snd.setParameters(p).catch(function(){});
   }catch(e){}
@@ -10449,17 +10451,11 @@ function bcAdapt(lim,fps,cs){
   h.adN=bad?(h.adN||0)+1:Math.max(0,(h.adN||0)-1);
   if(h.adN>=8&&(_BC.adapt||0)<2){
     _BC.adapt=(_BC.adapt||0)+1;h.adN=0;
-    // Con los graficos DENTRO del video el celular dibuja cada cuadro en un lienzo del tamano de la transmision (1920x1080 a 30 cuadros/s): ahi
-    // esta el cuello de botella. Se reduce el lienzo en caliente (la transmision sigue sin reconectar): 1080 -> 720 -> 480.
-    try{
-      var bn=_BC.burn;
-      if(bn&&bn.on&&bn.mode==='canvas'){
-        var nw=_BC.adapt===1?1280:854,nh=_BC.adapt===1?720:480;
-        if(bn.cw>nw){bn.cv.width=nw;bn.cv.height=nh;bn.cw=nw;bn.ch=nh;}
-      }
-    }catch(x){}
+    // IMPORTANTE: aqui NO se cambia la resolucion: el servidor reenvia el video a YouTube tal cual y un cambio de tamano a mitad de la transmision
+    // hace que YouTube lo muestre chiquito dentro de un recuadro negro. Solo se baja la carga con menos cuadros por segundo y menos bitrate.
+    if(_BC.adapt===1&&!_BC.eco){try{bcEcoSet(true,true);}catch(x){}}
     bcEncApply();
-    toast((lim==='bandwidth'?'La red no daba abasto':'El celular entregaba pocos cuadros')+': se bajó la calidad del envío automáticamente para que no se corte.','info');
+    toast((lim==='bandwidth'?'La red no daba abasto':'El celular entregaba pocos cuadros')+': se bajaron los cuadros por segundo y el bitrate (el tamaño del video no cambia) para que no se corte.','info');
   }
 }
 function bcStatus(t){var e=document.getElementById('bcf-st');if(e){e.textContent=t;e.className=t==='EN VIVO'?'':'bcf-warn';}}
