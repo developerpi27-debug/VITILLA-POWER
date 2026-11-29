@@ -22393,9 +22393,15 @@ function fnViewTeam(i){
   showM('<div class="mhd"><div class="mtl">'+fnEsc(tm.teamName)+'</div><button class="bx" onclick="cM()">&#10005;</button></div>'
     +'<div class="mbd">'+fnTotals(tm)+fnField(map,false,tm.contrib)+fnBench(map,false,tm.contrib)+'</div><div class="mft"><button class="btn bs" onclick="cM()">Cerrar</button></div>');
 }
+// Fecha y hora (hora de Republica Dominicana) de un ISO
+function fnWhenRd(iso){
+  if(!iso)return'';
+  try{return new Date(iso).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',hour12:true});}catch(e){return'';}
+}
 function fnTotals(tm){
   var d=_FN.data,dia=d.kind==='dia';
   return'<div style="text-align:center;margin-bottom:10px"><div style="font-size:11px;color:var(--t3)">por '+fnEsc(tm.userName)+'</div>'
+    +(tm.updatedAt?'<div style="font-size:11px;color:var(--t3);margin-top:2px" title="Último guardado que movió jugadores en la plantilla (hora de República Dominicana)">&#128338; Último cambio de jugadores: <b>'+fnEsc(fnWhenRd(tm.updatedAt))+'</b> (hora RD)</div>':'')
     +'<div style="font-family:Barlow Condensed,sans-serif;font-size:52px;font-weight:800;color:var(--acc);line-height:1.05">'+fnPts(tm.total)+'</div><div style="font-size:11px;color:var(--t3)">PUNTOS TOTALES</div>'
     +'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;font-size:12px"><span class="badge bg">&#9918; '+(dia?'Del día ':'Jugadas ')+fnPts(tm.playPts)+'</span>'
     +(dia?'':'<span class="badge" style="background:rgba(245,166,35,.15);color:#f5a623">&#128293; Acceso '+fnPts(tm.accessPts)+'</span>'
