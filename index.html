@@ -893,6 +893,18 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
         <span class="lgate-txt"><span class="lgate-t1">Continuar con Google</span><span class="lgate-t2">Crea y administra tu propio torneo</span></span>
         <span class="lgate-arrow">&#10132;</span>
       </button>
+      <button type="button" id="lgateGoogleOffBtn" class="lgate-btn lgate-btn-sec" style="display:none" onclick="gOffToggle()">
+        <span class="lgate-ic">&#128244;</span>
+        <span class="lgate-txt"><span class="lgate-t1">Entrar sin internet (Google)</span><span class="lgate-t2">Con el PIN que creaste en este dispositivo</span></span>
+        <span class="lgate-arrow">&#10132;</span>
+      </button>
+      <div id="lgateGoogleOffBox" style="display:none;margin-top:10px;text-align:left">
+        <select class="fs" id="gOffSel" style="margin-bottom:8px"></select>
+        <input class="fi" id="gOffPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN (4 a 8 dígitos)" style="margin-bottom:8px">
+        <div id="gOffErr" class="alert ae" style="display:none"></div>
+        <button type="button" class="btn bp" style="width:100%" onclick="gOffLogin()">Entrar sin internet</button>
+        <button type="button" class="btn bs bsm" style="width:100%;margin-top:6px" onclick="gOffForget()">Olvidé mi PIN</button>
+      </div>
     </div>
 
     <!-- CREDENCIALES -->
@@ -2303,9 +2315,11 @@ function ensureOfflineUI(){
   if(document.getElementById('offlineBanner'))return;
   var b=document.createElement('div');
   b.id='offlineBanner';
-  b.style.cssText='display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#7a1f1f;color:#fff;text-align:center;padding:7px 10px;font-size:13px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.3)';
-  b.innerHTML='&#128225; Sin conexión — trabajando offline (solo Calendario y Control de Juego)'
-    +' <span id="offlinePendingBadge" style="display:none;background:#fff;color:#7a1f1f;border-radius:10px;padding:2px 10px;margin-left:8px;font-weight:700"></span>';
+  // Etiqueta chica abajo al centro (antes era una barra roja arriba que tapaba el menu). No intercepta toques: lo de abajo se sigue pudiendo usar.
+  b.style.cssText='display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);max-width:92%;z-index:9999;background:rgba(122,31,31,.94);color:#fff;text-align:center;padding:4px 12px;border-radius:14px;font-size:11px;font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap';
+  b.title='Sin conexión: trabajando offline (solo Calendario y Control de Juego)';
+  b.innerHTML='&#128225; Sin conexión · offline'
+    +' <span id="offlinePendingBadge" style="display:none;background:#fff;color:#7a1f1f;border-radius:10px;padding:1px 8px;margin-left:6px;font-weight:700"></span>';
   document.body.appendChild(b);
   updatePendingBadge();
   updateOfflineBanner();
@@ -2428,10 +2442,14 @@ async function saveOfflineCache(){
       events:S.events,pitching:S.pitching,tournaments:S.tournaments,
       parentTournaments:S.parentTournaments,profiles:S.profiles
     }});
+    // Cuentas de Google: copia propia, para que al entrar sin internet se carguen SUS datos y no los del ultimo usuario que uso el dispositivo
+    if(S.user&&S.user.role==='google'&&S.user.id)await idbPut('cache',{key:'appData|'+S.user.id,ts:Date.now(),data:{
+      games:S.games,teams:S.teams,players:S.players,lineups:S.lineups,events:S.events,pitching:S.pitching,tournaments:S.tournaments,
+      parentTournaments:S.parentTournaments,profiles:S.profiles}});
   }catch(e){console.error('saveOfflineCache',e);}
 }
-async function loadOfflineCache(){
-  var rec=await idbGet('cache','appData');
+async function loadOfflineCache(uid){
+  var rec=uid?await idbGet('cache','appData|'+uid):await idbGet('cache','appData');   // con uid (cuenta de Google): solo SU copia, nunca la de otro usuario
   if(!rec||!rec.data)return false;
   var d=rec.data;
   S.games=d.games||[];S.teams=d.teams||[];S.players=d.players||[];S.lineups=d.lineups||[];
@@ -2465,6 +2483,102 @@ function showLoginScreen(){
   document.getElementById('lscr').style.display='flex';
   showLoginGate();
 }
+// ══════════════════════════════════════════════════════════════════════════════════════════════
+// CUENTAS DE GOOGLE SIN INTERNET
+// Una cuenta de Google no tiene contrasena, asi que para poder entrar sin conexion (calendarizar y anotar) el usuario crea un PIN de 4 a 8 digitos EN ESTE
+// dispositivo, justo despues de entrar con Google con internet. El PIN nunca se guarda: solo su hash (con la sal del dispositivo). La sesion offline usa el
+// mismo JWT firmado que las cuentas normales: dura 8 horas desde el ultimo inicio con Google con internet y se verifica localmente (firma + vencimiento).
+// ══════════════════════════════════════════════════════════════════════════════════════════════
+function gOffKey(uid){return'offlineGoogle_'+uid;}
+async function gOffList(){
+  try{var all=await idbGetAll('session');return all.filter(function(r){return r&&String(r.key||'').indexOf('offlineGoogle_')===0&&r.token&&r.pinHash;});}
+  catch(e){return[];}
+}
+async function gOffRefreshBtn(){
+  var b=document.getElementById('lgateGoogleOffBtn');if(!b)return;
+  var l=await gOffList();b.style.display=l.length?'flex':'none';
+  if(!l.length){var bx=document.getElementById('lgateGoogleOffBox');if(bx)bx.style.display='none';}
+}
+async function gOffToggle(){
+  var bx=document.getElementById('lgateGoogleOffBox');if(!bx)return;
+  if(bx.style.display!=='none'){bx.style.display='none';return;}
+  var l=await gOffList(),sel=document.getElementById('gOffSel');
+  if(!l.length){toast('No hay cuentas de Google habilitadas para entrar sin internet en este dispositivo.','info');return;}
+  sel.innerHTML=l.map(function(r){return'<option value="'+nfEsc(String(r.uid))+'">'+nfEsc((r.name||'Cuenta de Google')+(r.email?' · '+r.email:''))+'</option>';}).join('');
+  var e=document.getElementById('gOffErr');if(e)e.style.display='none';
+  var p=document.getElementById('gOffPin');if(p){p.value='';setTimeout(function(){p.focus();},100);}
+  bx.style.display='block';
+}
+function gOffErr(msg){var e=document.getElementById('gOffErr');if(e){e.textContent=msg;e.style.display='block';}}
+async function gOffLogin(){
+  var uid=(document.getElementById('gOffSel')||{}).value||'',pin=((document.getElementById('gOffPin')||{}).value||'').trim();
+  if(!uid||!pin){gOffErr('Elige tu cuenta e ingresa tu PIN.');return;}
+  var rec=await idbGet('session',gOffKey(uid)).catch(function(){return null;});
+  if(!rec||!rec.token||!rec.pinHash){gOffErr('Esta cuenta no tiene acceso sin internet en este dispositivo. Entra con Google con internet.');return;}
+  var payload=await verifyJwtLocally(rec.token);
+  if(!payload){await idbDelete('session',gOffKey(uid)).catch(function(){});gOffErr('La sesión guardada no es válida. Reconéctate y entra con Google.');gOffRefreshBtn();return;}
+  var nowSec=Math.floor(Date.now()/1000);
+  if(payload.exp&&nowSec>payload.exp){gOffErr('La sesión sin internet venció (dura 8 horas desde tu último inicio con Google con internet). Reconéctate y entra con Google.');return;}
+  var cfg=rec.loginCfg||{maxAttempts:5,windowMinutes:1,lockoutMinutes:5},lk='g_'+uid;
+  var lock=await offlineLoginCheckLockout(lk,cfg);
+  if(lock.locked){gOffErr('Demasiados intentos fallidos. Intenta de nuevo en '+lock.minutesLeft+' minuto(s).');return;}
+  var salt=await getDeviceSalt(),hash=await sha256Hex(pin+salt+uid);
+  if(hash!==rec.pinHash){await offlineLoginRegisterFail(lk);gOffErr('PIN incorrecto.');return;}
+  await offlineLoginClearFails(lk);
+  S.user=rec.user;S.profile=rec.profile||null;S.authToken=rec.token;
+  await saveSession();
+  await loadOfflineCache(uid);
+  setOnlineState(false);
+  document.getElementById('lscr').style.display='none';
+  document.getElementById('app').style.display='flex';
+  resetModuleState();
+  renderApp();startSessionTimer();
+  toast('Sesión sin internet iniciada, '+(rec.user&&rec.user.name?rec.user.name:'')+'. Puedes calendarizar y anotar; todo se sincroniza al volver la conexión.','success');
+  warnIfLicenseNearExpiry();
+}
+async function gOffForget(){
+  var uid=(document.getElementById('gOffSel')||{}).value||'';if(!uid)return;
+  if(!confirm('¿Olvidaste tu PIN? Se desactivará el acceso sin internet de esta cuenta. Entra con Google con internet y podrás crear un PIN nuevo.'))return;
+  var rec=await idbGet('session',gOffKey(uid)).catch(function(){return null;});
+  if(rec){rec.pinHash=null;await idbPut('session',rec);}
+  try{localStorage.removeItem('gofp_asked_'+uid);}catch(e){}
+  var bx=document.getElementById('lgateGoogleOffBox');if(bx)bx.style.display='none';
+  gOffRefreshBtn();toast('Acceso sin internet desactivado. Entra con Google con internet para crear un PIN nuevo.','info');
+}
+// Despues de entrar con Google con internet: ofrece crear el PIN (una vez a la semana si dice "Ahora no")
+async function gOffPinMaybe(tries){
+  tries=tries||0;
+  if(!S.user||S.user.role!=='google'||tries>40)return;
+  if(document.getElementById('mo')){setTimeout(function(){gOffPinMaybe(tries+1);},2500);return;}   // espera a que se cierren las ventanas de bienvenida
+  var rec=await idbGet('session',gOffKey(S.user.id)).catch(function(){return null;});
+  if(rec&&rec.pinHash)return;
+  try{var t=parseInt(localStorage.getItem('gofp_asked_'+S.user.id)||'0',10);if(t&&Date.now()-t<7*86400000)return;}catch(e){}
+  gOffPinAskM();
+}
+function gOffPinAskM(){
+  showM('<div class="mhd"><div class="mtl">&#128244; Usar sin internet</div><button class="bx" onclick="gOffPinLater()">&#10005;</button></div>'
+    +'<div class="mbd"><div style="font-size:13px;color:var(--t2);line-height:1.6;margin-bottom:12px">Crea un <b>PIN</b> (4 a 8 dígitos) para poder entrar a esta cuenta de Google <b>sin internet</b> en este dispositivo y seguir calendarizando y anotando. El PIN no se guarda: solo se usa para verificarte en este equipo.</div>'
+    +'<div id="gpinErr" class="alert ae" style="display:none"></div>'
+    +'<div class="fg"><label class="fl">PIN</label><input class="fi" id="gpin1" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>'
+    +'<div class="fg"><label class="fl">Repite el PIN</label><input class="fi" id="gpin2" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>'
+    +'<div style="font-size:11px;color:var(--t3)">La sesión sin internet dura 8 horas desde tu último inicio con Google con internet.</div></div>'
+    +'<div class="mft"><button class="btn bs" onclick="gOffPinLater()">Ahora no</button><button class="btn bp" onclick="gOffPinSave()">Guardar PIN</button></div>');
+}
+function gOffPinLater(){try{if(S.user)localStorage.setItem('gofp_asked_'+S.user.id,String(Date.now()));}catch(e){}cM();}
+async function gOffPinSave(){
+  var p1=(document.getElementById('gpin1').value||'').trim(),p2=(document.getElementById('gpin2').value||'').trim(),e=document.getElementById('gpinErr');
+  var bad=function(m){e.textContent=m;e.style.display='block';};
+  if(!/^\d{4,8}$/.test(p1)){bad('El PIN debe tener de 4 a 8 dígitos.');return;}
+  if(p1!==p2){bad('Los dos PIN no coinciden.');return;}
+  if(!S.user||S.user.role!=='google')return;
+  var rec=await idbGet('session',gOffKey(S.user.id)).catch(function(){return null;});
+  if(!rec){await saveSession();rec=await idbGet('session',gOffKey(S.user.id)).catch(function(){return null;});}
+  if(!rec){bad('No se pudo guardar. Intenta de nuevo.');return;}
+  var salt=await getDeviceSalt();
+  rec.pinHash=await sha256Hex(p1+salt+S.user.id);
+  await idbPut('session',rec);
+  cM();toast('Listo: ya puedes entrar a esta cuenta sin internet con tu PIN.','success');
+}
 function showLoginGate(){
   var g=document.getElementById('lgate'),c=document.getElementById('lcreds'),lod=document.getElementById('llod'),frm=document.getElementById('lfrm');
   if(g)g.style.display='block';
@@ -2474,6 +2588,7 @@ function showLoginGate(){
   var errEl=document.getElementById('lerr');if(errEl)errEl.style.display='none';
   var lu=document.getElementById('lu'),lp=document.getElementById('lp');
   if(lu)lu.value='';if(lp)lp.value='';
+  try{gOffRefreshBtn();}catch(e){}
 }
 function showLoginForm(){
   var g=document.getElementById('lgate'),c=document.getElementById('lcreds');
@@ -2771,6 +2886,7 @@ async function googleLoginFinish(idToken,isWeb){
   document.getElementById('lmsg').textContent='Cargando datos...';
   S.user=res.user;S.profile=res.profile||null;S.authToken=res.token||'';
   setOnlineState(true);
+  syncOutbox();   // lo calendarizado/anotado sin internet con esta cuenta se envia ahora (igual que en el login normal)
   try{await loadAll();}catch(e){console.warn('loadAll:',e);}
   document.getElementById('llod').style.display='none';
   await saveSession();
@@ -2783,6 +2899,7 @@ async function googleLoginFinish(idToken,isWeb){
   toast('Bienvenido, '+res.user.name+'!','success');
   openGoogleFreeTierInfoM(res.user.id);
   fnAccessMsg(res.access);
+  setTimeout(function(){gOffPinMaybe(0);},2000);
 }
 // Ventana informativa mostrada al entrar con cuenta de Google: explica las limitaciones del
 // modo gratuito y que incluye anuncios (AdMob) que ayudan a mantener la app operativa. Se
@@ -3097,6 +3214,12 @@ async function saveSession(plainPassword){
     }
     await idbPut('session',rec);
     if(rec.passwordHash&&rec.token&&username&&!rec.isGoogle) await idbPut('session',Object.assign({},rec,{key:offKey}));
+    // Cuenta de Google: credencial offline aparte (se activa al crear un PIN, ver gOffPinAskM); conserva el PIN ya creado
+    if(rec.isGoogle&&rec.token&&S.user&&S.user.id){
+      var gk=gOffKey(S.user.id),prevG=await idbGet('session',gk).catch(function(){return null;});
+      await idbPut('session',{key:gk,uid:String(S.user.id),user:S.user,profile:S.profile,token:S.authToken,isGoogle:true,name:S.user.name||'',email:S.user.email||'',
+        pinHash:(prevG&&prevG.pinHash)||null,loginCfg:rec.loginCfg,ts:Date.now()});
+    }
   }catch(e){console.error('saveSession',e);}
 }
 function clearSession(){ return idbDelete('session','current').catch(function(){}); }
@@ -7917,6 +8040,50 @@ function showFeaturedM(gid){
   // marque el juego como "visto" y no vuelva a aparecer al reabrirlo.
   document.getElementById('modals').innerHTML='<div class="mbg" id="mo" data-g="'+gid+'" onclick="if(event.target.id===\'mo\')closeFeaturedM(this.dataset.g)"><div class="modal" onclick="event.stopPropagation()">'+html+'</div></div>';
 }
+// ── LINEUPS GUARDADOS (solo en ESTE dispositivo, IndexedDB) ──
+// En la configuracion del lineup se puede marcar "Guardar este lineup": se guarda por equipo (y por usuario) y en los siguientes juegos de ese equipo se
+// carga con un toque en vez de armarlo desde cero. Se guarda en el almacen 'cache' de IndexedDB (no sale del dispositivo ni toca el servidor).
+function luSavedKey(teamId){return'savedLineup|'+(S.user?S.user.id:'')+'|'+teamId;}
+async function luSavedGet(teamId){try{var r=await idbGet('cache',luSavedKey(teamId));return(r&&r.players&&r.players.length)?r:null;}catch(e){return null;}}
+async function luSavedPut(teamId,players){
+  try{
+    return await idbPut('cache',{key:luSavedKey(teamId),teamId:teamId,savedAt:Date.now(),
+      players:(players||[]).map(function(lp,i){return{playerId:lp.playerId,order:i+1,position:lp.position,noBat:lp.noBat===true};})});
+  }catch(e){return false;}
+}
+function luSavedHtml(side){
+  return'<div style="margin-bottom:6px">'
+    +'<label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--t2);cursor:pointer"><input type="checkbox" id="lus-chk-'+side+'" style="accent-color:var(--acc);width:14px;height:14px"> &#128190; Guardar este lineup para próximos juegos</label>'
+    +'<div id="lus-box-'+side+'" style="display:none;margin-top:4px;gap:6px;align-items:center;flex-wrap:wrap"></div></div>';
+}
+async function luSavedInit(side,teamId){
+  var box=document.getElementById('lus-box-'+side);if(!box)return;
+  var r=await luSavedGet(teamId);
+  if(!r){box.style.display='none';box.innerHTML='';return;}
+  var f='';try{f=new Date(r.savedAt).toLocaleString('es-DO',{timeZone:'America/Santo_Domingo',day:'2-digit',month:'short',hour:'numeric',minute:'2-digit',hour12:true});}catch(e){}
+  box.style.display='flex';
+  box.innerHTML='<button type="button" class="btn bs bsm" data-s="'+side+'" data-t="'+teamId+'" onclick="luSavedLoad(this.dataset.s,this.dataset.t)">&#128194; Cargar lineup guardado</button>'
+    +'<span style="font-size:10px;color:var(--t3)">'+(r.players.length)+' jugadores · '+nfEsc(f)+'</span>'
+    +'<button type="button" class="btn bs bsm" title="Borrar el lineup guardado" data-s="'+side+'" data-t="'+teamId+'" onclick="luSavedDel(this.dataset.s,this.dataset.t)">&#128465;</button>';
+}
+async function luSavedLoad(side,teamId){
+  var r=await luSavedGet(teamId);if(!r){toast('No hay lineup guardado para este equipo.','info');return;}
+  var ok=[],skip=0;
+  r.players.forEach(function(lp){
+    var p=S.players.filter(function(x){return x.id===lp.playerId&&x.teamId===teamId&&x.active!=='false'&&x.active!==false&&x.active!=='0';})[0];
+    if(!p){skip++;return;}
+    if(ok.some(function(o){return o.playerId===lp.playerId;}))return;
+    ok.push({playerId:lp.playerId,position:lp.position||lineupPosOf(p.position),noBat:lp.noBat===true,order:ok.length+1});
+  });
+  if(!ok.length){toast('Los jugadores del lineup guardado ya no están disponibles en este equipo.','error');return;}
+  _LU[side]=ok;renderLU(side,teamId);
+  toast('Lineup guardado cargado'+(skip?' ('+skip+' jugador'+(skip>1?'es':'')+' ya no está'+(skip>1?'n':'')+' disponible'+(skip>1?'s':'')+')':'')+'. Revísalo y ajusta lo que necesites.','success');
+}
+async function luSavedDel(side,teamId){
+  if(!confirm('¿Borrar el lineup guardado de este equipo?'))return;
+  try{await idbDelete('cache',luSavedKey(teamId));}catch(e){}
+  luSavedInit(side,teamId);toast('Lineup guardado borrado.','info');
+}
 function lineupSetup(gid,gm){
   _LU={aw:[],hm:[]};
   var exAw=S.lineups.filter(function(l){return l.gameId===gid&&l.teamId===gm.awayTeamId;})[0];
@@ -7930,17 +8097,18 @@ function lineupSetup(gid,gm){
     +'<div><div style="font-family:Barlow Condensed,sans-serif;font-size:15px;font-weight:700;color:var(--acc);margin-bottom:8px">'+(aw?aw.name:'Visitante')+'</div>'
     +luQuickHtml('aw',gm.awayTeamId)
     +'<div id="ra" style="max-height:220px;overflow-y:auto;margin-bottom:8px"></div>'
-    +'<div style="font-size:10px;font-weight:700;color:var(--t3);letter-spacing:1px;margin-bottom:4px">LINEUP (<span id="ca">0</span>)</div>'
+    +'<div style="font-size:10px;font-weight:700;color:var(--t3);letter-spacing:1px;margin-bottom:4px">LINEUP (<span id="ca">0</span>)</div>'+luSavedHtml('aw')
     +'<div id="la" style="max-height:220px;overflow-y:auto"></div></div>'
     +'<div><div style="font-family:Barlow Condensed,sans-serif;font-size:15px;font-weight:700;color:var(--blu);margin-bottom:8px">'+(hw?hw.name:'Local')+'</div>'
     +luQuickHtml('hm',gm.homeTeamId)
     +'<div id="rh" style="max-height:220px;overflow-y:auto;margin-bottom:8px"></div>'
-    +'<div style="font-size:10px;font-weight:700;color:var(--t3);letter-spacing:1px;margin-bottom:4px">LINEUP (<span id="ch">0</span>)</div>'
+    +'<div style="font-size:10px;font-weight:700;color:var(--t3);letter-spacing:1px;margin-bottom:4px">LINEUP (<span id="ch">0</span>)</div>'+luSavedHtml('hm')
     +'<div id="lh" style="max-height:220px;overflow-y:auto"></div></div>'
     +'</div></div>'
     +'<div class="mft"><button class="btn bs" onclick="cM()">Cancelar</button>'
     +'<button class="btn bp" data-gid="'+gid+'" data-awt="'+gm.awayTeamId+'" data-hwt="'+gm.homeTeamId+'" onclick="saveLS(this.dataset.gid,this.dataset.awt,this.dataset.hwt)">Guardar e Iniciar &#9654;</button></div>','mlg');
   renderLU('aw',gm.awayTeamId);renderLU('hm',gm.homeTeamId);
+  luSavedInit('aw',gm.awayTeamId);luSavedInit('hm',gm.homeTeamId);
 }
 // ── Agregar un jugador a un equipo SIN salir del formulario de lineup ──
 // Se guarda igual que desde Equipos (mismo savePlayer, misma validacion de nombre repetido y mismos permisos) y aparece al instante en
@@ -8153,6 +8321,14 @@ async function saveLS(gid,awT,hmT){
   if(errAw){toast(errAw,'error');return;}
   var errHm=validateLineup(_LU.hm, hmTeam?hmTeam.name:'Local');
   if(errHm){toast(errHm,'error');return;}
+
+  // ── Guardar el lineup en este dispositivo (si se marco "Guardar este lineup") ──
+  try{
+    var cA=document.getElementById('lus-chk-aw'),cH=document.getElementById('lus-chk-hm'),saved=[];
+    if(cA&&cA.checked){await luSavedPut(awT,_LU.aw);saved.push(awTeam?awTeam.name:'Visitante');}
+    if(cH&&cH.checked){await luSavedPut(hmT,_LU.hm);saved.push(hmTeam?hmTeam.name:'Local');}
+    if(saved.length)toast('Lineup guardado en este dispositivo: '+saved.join(' y '),'success');
+  }catch(eSv){ /* guardar el lineup nunca debe impedir iniciar el juego */ }
 
   // ── Re-chequeo de concurrencia ──────────────────────────────────────────
   // Justo antes de tomar el bloqueo de anotacion, se refresca el estado real del
