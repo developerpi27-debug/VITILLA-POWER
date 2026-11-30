@@ -2224,6 +2224,7 @@ var S_isOnline=true;
 function setOnlineState(isOn){
   if(S_isOnline===isOn)return;
   S_isOnline=isOn;
+  try{gOffRefreshBtn();}catch(e){}
   updateOfflineBanner();
   applyOfflineNavLock();
   if(isOn) syncOutbox();
@@ -2494,11 +2495,26 @@ async function gOffList(){
   try{var all=await idbGetAll('session');return all.filter(function(r){return r&&String(r.key||'').indexOf('offlineGoogle_')===0&&r.token&&r.pinHash;});}
   catch(e){return[];}
 }
+// El acceso con PIN SOLO aparece cuando NO hay conexion (con internet se usa "Continuar con Google" y el PIN solo confundiria).
+function gOffIsOffline(){return navigator.onLine===false||S_isOnline===false;}
 async function gOffRefreshBtn(){
   var b=document.getElementById('lgateGoogleOffBtn');if(!b)return;
-  var l=await gOffList();b.style.display=l.length?'flex':'none';
+  var l=gOffIsOffline()?await gOffList():[];
+  b.style.display=l.length?'flex':'none';
   if(!l.length){var bx=document.getElementById('lgateGoogleOffBox');if(bx)bx.style.display='none';}
 }
+// Mientras se ve la pantalla de acceso: se revisa la conexion real cada pocos segundos y se muestra / oculta el acceso con PIN solo
+(function(){
+  var go=function(){try{gOffRefreshBtn();}catch(e){}};
+  window.addEventListener('online',function(){setTimeout(go,300);});
+  window.addEventListener('offline',go);
+  setInterval(async function(){
+    var g=document.getElementById('lscr');
+    if(!g||g.style.display==='none')return;
+    try{var ok=await pingUrl(CFG.workerUrl);setOnlineState(ok);}catch(e){}
+    go();
+  },6000);
+})();
 async function gOffToggle(){
   var bx=document.getElementById('lgateGoogleOffBox');if(!bx)return;
   if(bx.style.display!=='none'){bx.style.display='none';return;}
