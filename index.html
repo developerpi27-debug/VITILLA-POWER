@@ -13090,6 +13090,8 @@ var _gcFld={bt:null};
 // la primera vez que se abre el juego, ni al cambiar de entrada (salvo el 3er out), ni por simples sustituciones (sin cambio de outs/carreras/bases).
 // ═══════════════════════════════════════════════════════════════════
 var GC_POS={home:[50,86],first:[81,54],second:[50,20],third:[19,54]};
+// Juegos de DOS bases (vitilla): el campo es una "V" con el home abajo, la 2B arriba a la izquierda y la 1B arriba a la derecha (no hay 3ra base)
+var GC_POS2={home:[50,88],first:[83.5,26.5],second:[16.5,26.5]};
 var _gcAnim={gid:null,sig:'',bases:{},btId:null,runs:0,outs:0,inn:'',col:''};
 function gcPlanAnim(gm,bases,bt,col){
   var A=_gcAnim,runs=(parseInt(gm.awayRuns)||0)+(parseInt(gm.homeRuns)||0),outs=parseInt(gm.outs)||0,inn=String(gm.currentInning)+'|'+String(gm.currentHalf);
@@ -13124,9 +13126,9 @@ function gcPlanAnim(gm,bases,bt,col){
 function gcRunAnim(plan,sel,POS,lookup){
   var f=document.querySelector(sel||'.gcf');if(!f||!f.animate)return;
   var GP=POS||GC_POS;
-  var seq=['home','first','second','third','home'],pt=function(k){return{left:GP[k][0]+'%',top:GP[k][1]+'%'};};
+  var seq=GP.third?['home','first','second','third','home']:['home','first','second','home'],pt=function(k){return{left:GP[k][0]+'%',top:GP[k][1]+'%'};};   // sin 'third' = juego de 2 bases
   var pathOf=function(from,to){
-    var a=seq.indexOf(from),b=to==='home'?4:seq.indexOf(to);
+    var a=seq.indexOf(from),b=to==='home'?seq.length-1:seq.indexOf(to);
     return(a>=0&&b>a)?seq.slice(a,b+1):[from,to];
   };
   var STEP=420;
@@ -13143,12 +13145,12 @@ function gcRunAnim(plan,sel,POS,lookup){
       +(g.kind==='score'||g.kind==='hr'?'<div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%);background:var(--acc);color:#000;font-weight:800;font-size:10px;border-radius:8px;padding:0 6px">+1</div>':'');
     var frames,dur;
     if(g.kind==='score'||g.kind==='hr'){
-      var path=g.kind==='hr'?['home','first','second','third','home']:pathOf(g.from,'home');
+      var path=g.kind==='hr'?seq.slice():pathOf(g.from,'home');
       frames=path.map(function(k){return Object.assign(pt(k),{opacity:1});});
       var last=frames[frames.length-1];frames.push(Object.assign({},last,{opacity:0}));
       dur=(path.length-1)*STEP+500;
     }else{   // eliminado: avanza un trecho hacia la siguiente base y se apaga
-      var nxt={home:'first',first:'second',second:'third',third:'home'}[g.from]||'home',a=GP[g.from],b=GP[nxt];
+      var nxt=(GP.third?{home:'first',first:'second',second:'third',third:'home'}:{home:'first',first:'second',second:'home'})[g.from]||'home',a=GP[g.from],b=GP[nxt];
       var mid={left:(a[0]+(b[0]-a[0])*0.45)+'%',top:(a[1]+(b[1]-a[1])*0.45)+'%'};
       frames=[Object.assign(pt(g.from),{opacity:1,filter:'none'}),Object.assign({},mid,{opacity:1,filter:'none'}),Object.assign({},mid,{opacity:.9,filter:'grayscale(1) brightness(.7)'}),Object.assign({},mid,{opacity:0,filter:'grayscale(1) brightness(.5)'})];
       dur=1500;
@@ -13164,15 +13166,30 @@ function gcFieldHtml(gm,bases,bt,cs,batTeam){
   var nb=parseInt(gm.numBases)||2,col=(batTeam&&batTeam.color)||'#2563eb';
   _gcFld.bt=bt||null;
   var _plan=gcPlanAnim(gm,bases,bt,col);
-  var pos=GC_POS;
+  var two=nb<3,pos=two?GC_POS2:GC_POS;
   var vb={home:[115,212],first:[186,133],second:[115,49],third:[44,133]};
   function bs(k,on,faded){var c=vb[k];return'<rect x="'+(c[0]-6)+'" y="'+(c[1]-6)+'" width="12" height="12" rx="2" transform="rotate(45 '+c[0]+' '+c[1]+')" fill="'+(on?'var(--acc)':'#fff')+'" stroke="#0006" stroke-width="1"'+(faded?' opacity=".25"':'')+'/>';}
+  // Campo en "V" de 2 bases: home abajo, 2B (izq.) y 1B (der.) arriba; linea de division del cuadro, "P" (lanzador) y "OF" (jardin)
+  function vbase(x,y,on,lbl){return'<rect x="'+(x-11)+'" y="'+(y-11)+'" width="22" height="22" rx="2" fill="'+(on?'var(--acc)':'#fff')+'" stroke="#0007" stroke-width="1.2"/>'
+    +'<text x="'+x+'" y="'+(y+3.6)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#1b2a1f" font-family="Barlow Condensed,Arial,sans-serif">'+lbl+'</text>';}
+  var svgV='<svg class="gcbg" viewBox="0 0 230 246" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
+    +'<polygon points="115,232 38,64 192,64" fill="#2a7a3b"/>'
+    +'<polygon points="115,232 77.4,150 152.6,150" fill="#a8794a" opacity=".55"/>'
+    +'<polyline points="38,64 115,232 192,64" fill="none" stroke="#fff" stroke-width="1.8" opacity=".8"/>'
+    +'<line x1="77.4" y1="150" x2="152.6" y2="150" stroke="#fff" stroke-width="1.3" opacity=".6"/>'
+    +'<line x1="105.8" y1="212" x2="124.2" y2="212" stroke="#fff" stroke-width="1.3" opacity=".7"/>'
+    +'<text x="115" y="30" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" opacity=".38" font-family="Barlow Condensed,Arial,sans-serif" letter-spacing="2">OF</text>'
+    +'<text x="115" y="112" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" opacity=".55" font-family="Barlow Condensed,Arial,sans-serif">P</text>'
+    +'<line x1="101" y1="117" x2="129" y2="117" stroke="#fff" stroke-width="1.6" opacity=".55"/>'
+    +vbase(38,64,!!bases.second,'2B')+vbase(192,64,!!bases.first,'1B')
+    +'<polygon points="115,216 121,221 118.5,227 111.5,227 109,221" fill="#fff" stroke="#0006"/></svg>';
   var svg='<svg class="gcbg" viewBox="0 0 230 246" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">'
     +'<polygon points="115,222 196,133 115,40 34,133" fill="#a8794a" opacity=".55"/>'
     +'<polygon points="115,198 172,133 115,66 58,133" fill="#2a7a3b"/>'
     +'<polyline points="115,212 186,133 115,49 44,133 115,212" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/>'
     +bs('first',!!bases.first,false)+bs('second',!!bases.second,false)+bs('third',!!bases.third,nb<3)
     +'<polygon points="115,207 121,212 118.5,218 111.5,218 109,212" fill="#fff" stroke="#0006"/></svg>';
+  if(two)svg=svgV;
   function node(key,pid,isBat){
     var pp=isBat?bt:(pid?playerOf(pid):null);
     if(!pp)return'';
@@ -13182,9 +13199,9 @@ function gcFieldHtml(gm,bases,bt,cs,batTeam){
       +gcAvatarSvg(col,pp.number,isBat,pp.photoUrl)+'<span class="gcl">'+gcShortName(pp)+'</span></button></div>';
   }
   var _gcOut='<div style="width:230px;max-width:100%"><div class="gcf" title="'+(cs?'Toca a un corredor o al bateador para anotar su jugada':'')+'">'+svg
-    +node('third',bases.third,false)+node('second',bases.second,false)+node('first',bases.first,false)+node('home',null,true)+'</div>'
+    +(two?'':node('third',bases.third,false))+node('second',bases.second,false)+node('first',bases.first,false)+node('home',null,true)+'</div>'
     +(cs?'<div style="font-size:10px;color:var(--t3);text-align:center;margin-top:4px">Toca a un jugador para anotar su jugada</div>':'')+'</div>';
-  if(_plan&&(_plan.moves.length||_plan.ghosts.length))setTimeout(function(){gcRunAnim(_plan);},60);   // el HTML ya estara en pantalla
+  if(_plan&&(_plan.moves.length||_plan.ghosts.length))setTimeout(function(){gcRunAnim(_plan,null,two?GC_POS2:null);},60);   // el HTML ya estara en pantalla
   return _gcOut;
 }
 function gcGuard(){
