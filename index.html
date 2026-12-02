@@ -7117,6 +7117,15 @@ var _schedPhaseFilter='';
 // Tarjeta "EN VIVO AHORA" del Calendario: bases encima del marcador y, debajo, strikes y outs.
 function lvBasesHtml(g){
   var b=g.bases||{},three=(parseInt(g.numBases)||2)>=3;
+  if(!three){   // vitilla (2 bases): campo en "V" — 2B arriba a la izquierda, 1B arriba a la derecha y el home abajo
+    var fc=function(on){return on?'var(--acc)':'var(--bdr2)';};
+    return'<div class="lv-dia" title="Corredores en base" style="width:44px;height:30px">'
+      +'<svg viewBox="0 0 44 30" width="44" height="30" xmlns="http://www.w3.org/2000/svg">'
+      +'<polyline points="7,7 22,26 37,7" fill="none" stroke="var(--bdr2)" stroke-width="1.4"/>'
+      +'<rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="'+fc(b.second)+'"/>'
+      +'<rect x="32.5" y="2.5" width="9" height="9" rx="1.5" fill="'+fc(b.first)+'"/>'
+      +'<polygon points="22,22.5 25,25 23.8,28.5 20.2,28.5 19,25" fill="var(--t3)"/></svg></div>';
+  }
   return'<div class="lv-dia" title="Corredores en base">'
     +'<div class="lv-base lv-b2'+(b.second?' on':'')+'"></div>'
     +'<div class="lv-base lv-b3'+(three&&b.third?' on':'')+'"'+(three?'':' style="opacity:.15"')+'></div>'
@@ -11494,7 +11503,11 @@ function bcBoxHtml(gm){
   function dots(n,max,cls){var o='';for(var i=0;i<max;i++)o+='<span class="'+(i<n?'on '+cls:'')+'">&#9679;</span>';return o;}
   function sq(cx,cy,on){return'<rect x="'+(cx-5)+'" y="'+(cy-5)+'" width="10" height="10" rx="1.5" transform="rotate(45 '+cx+' '+cy+')" fill="'+(on?'#f5a623':'#3a465c')+'"/>';}
   var nb=parseInt(gm.numBases)||2;
-  var svg='<svg viewBox="0 0 44 34" width="52" height="40">'+sq(22,7,!!b.second)+(nb>=3?sq(8,19,!!b.third):'')+sq(36,19,!!b.first)+'</svg>';
+  var svg=nb>=3?'<svg viewBox="0 0 44 34" width="52" height="40">'+sq(22,7,!!b.second)+sq(8,19,!!b.third)+sq(36,19,!!b.first)+'</svg>'
+    // vitilla (2 bases): "V" con 2B arriba a la izquierda, 1B arriba a la derecha y el home abajo
+    :'<svg viewBox="0 0 44 34" width="52" height="40"><polyline points="8,7 22,28 36,7" fill="none" stroke="#5a6a86" stroke-width="1.5"/>'
+      +'<rect x="3" y="2" width="10" height="10" rx="1.5" fill="'+(b.second?'#f5a623':'#3a465c')+'"/><rect x="31" y="2" width="10" height="10" rx="1.5" fill="'+(b.first?'#f5a623':'#3a465c')+'"/>'
+      +'<polygon points="22,24 25.5,27 24.2,31.5 19.8,31.5 18.5,27" fill="#fff"/></svg>';
   var bt=info&&info.bt?('#'+(info.bt.number||'?')+' '+info.bt.name):'';
   var pn=bcPitcherName(gm);
   var runners=[info&&info.b3?'3ra: '+info.b3:'',info&&info.b2?'2da: '+info.b2:'',info&&info.b1?'1ra: '+info.b1:''].filter(Boolean).join(' · ');
