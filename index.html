@@ -9254,8 +9254,45 @@ function wgNatPull(e){
     if(s)e.im.src='data:image/jpeg;base64,'+s;
   }catch(x){}
 }
+// ── PC (como OBS): se captura el widget de la propia pestana con "Region Capture" ──
+// Una pagina no puede leer los pixeles de un iframe de YouTube/Vimeo, pero SI puede capturar su propia pestana (getDisplayMedia, el navegador pide permiso una vez)
+// y recortar esa captura al recuadro del widget (CropTarget / cropTo). Ese recorte entra al lienzo como un video mas, igual que la camara.
+function wgPcSupported(){
+  try{return !wgNat()&&typeof CropTarget!=='undefined'&&!!(window.MediaStreamTrack&&MediaStreamTrack.prototype.cropTo)&&!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);}catch(e){return false;}
+}
+async function wgPcEnsure(){
+  if(_BC.pcCap&&_BC.pcCap.active)return _BC.pcCap;
+  var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:30}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
+  var tr=st.getVideoTracks()[0],ds='';try{ds=(tr.getSettings()||{}).displaySurface||'';}catch(e){}
+  if(ds&&ds!=='browser'){st.getTracks().forEach(function(t){t.stop();});throw new Error('Debes elegir "Esta pestaña".');}
+  tr.onended=function(){_BC.pcCap=null;};
+  _BC.pcCap=st;return st;
+}
+async function wgPcAttach(e){
+  var cap=_BC.pcCap;if(!cap||!cap.active)return;
+  var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
+  if(!el)return;
+  try{
+    var t=cap.getVideoTracks()[0].clone(),ct=await CropTarget.fromElement(el);
+    await t.cropTo(ct);
+    e.pcTrack=t;e.wv.srcObject=new MediaStream([t]);
+    await e.wv.play();e.ok=true;
+  }catch(x){
+    if(!_BC.pcWarned){_BC.pcWarned=true;toast('No se pudo capturar el widget: '+((x&&x.message)||'error')+'. Tiene que estar visible en tu Pantalla de transmisión.','error');}
+  }
+}
+function wgPcTick(e){
+  if(e.ok||e.busy)return;
+  var cap=_BC.pcCap;if(!cap||!cap.active)return;
+  e.busy=true;wgPcAttach(e).then(function(){e.busy=false;},function(){e.busy=false;});
+}
 function bcWgEntry(u,id){
   var e={kind:'wg',u:u,t0:performance.now(),ok:false,err:false,wv:null},w=wgParse(u,false);
+  if(w&&w.kind!=='vid'&&id&&wgPcSupported()){
+    e.pc=true;e.key=String(id);e.wv=document.createElement('video');e.wv.muted=true;e.wv.playsInline=true;
+    e.tm=setInterval(function(){wgPcTick(e);},1000);
+    return e;
+  }
   if(w&&w.kind!=='vid'&&id&&wgNat()){
     e.nat=true;e.key=String(id);e.im=new Image();e.im.onload=function(){e.ok=true;};
     e.tm=setInterval(function(){wgNatPull(e);},33);
@@ -9284,6 +9321,10 @@ function wgOpenM(){
 }
 function wgInfo(){
   var i=document.getElementById('wg-info'),u=(document.getElementById('wg-u')||{}).value||'';if(!i)return;
+  if(wgPcSupported()&&u.trim()&&wgParse(u.trim(),false)&&wgParse(u.trim(),false).kind!=='vid'){
+    i.innerHTML='&#128421;&#65039; <b>En PC</b>: al ponerlo, el navegador te pide compartir <b>esta pestaña</b> (una vez por transmisión). Con eso el widget sale <b>dentro del video a YouTube</b>, como en OBS (sin su audio). Déjalo visible en tu Pantalla de transmisión y no lo tapes. Los espectadores de la app también lo ven.';
+    return;
+  }
   if(!u.trim()){i.textContent='';return;}
   var w=wgParse(u.trim(),false);
   if(!w){i.innerHTML='<span style="color:var(--dng-txt,#f87171)">La URL debe empezar con https://</span>';return;}
@@ -9303,8 +9344,17 @@ function wgPut(){
   if(!wgParse(u,false)){toast('Pega una URL que empiece con https://','error');return;}
   var a=wgLoad().filter(function(x){return x.u!==u;});a.unshift({u:u,n:nm});bcLsSet('vp_bc_wgs',JSON.stringify(a.slice(0,12)));
   var n=(_BC.layout||[]).filter(function(x){return x.page==='wg';}).length;
+  var w0=wgParse(u,false),pcCap=(w0&&w0.kind!=='vid'&&wgPcSupported())?wgPcEnsure():null;   // PC: pide compartir la pestana (con el clic actual)
   if(bcXAdd('wg',{u:u,n:nm},{x:30+Math.min(n,4)*3,y:10+Math.min(n,4)*3,w:40,h:40})){cM();
-    var w=wgParse(u,false);if(w&&w.kind!=='vid'&&(_BC.burn&&_BC.burn.on))toast('Este widget lo ven los espectadores de la app; no sale dentro del video a YouTube.','info');}
+    if(pcCap){
+      pcCap.then(function(){
+        if(!(_BC.burn&&_BC.burn.on)&&bcBurnSupported()){try{bcBurnStart();}catch(e){}}
+        toast('Listo: este widget ahora también sale dentro del video a YouTube (sin su audio). Déjalo visible en tu Pantalla.','success');
+      }).catch(function(){toast('No compartiste la pestaña: el widget solo lo verán los espectadores de la app. Vuelve a ponerlo y elige "Esta pestaña".','info');});
+    }else{
+      var w=wgParse(u,false);if(w&&w.kind!=='vid'&&(_BC.burn&&_BC.burn.on)&&!wgNat())toast('Este widget lo ven los espectadores de la app; no sale dentro del video a YouTube.','info');
+    }
+  }
 }
 // ═══════════════ APAGAR / ENCENDER LA CAMARA (solo se ven los graficos) ═══════════════
 // Con "gráficos dentro del video" activo, la camara se libera de verdad (se apaga la luz y el celular se calienta menos) y el video sale con un fondo
@@ -10064,7 +10114,8 @@ function bcCmpDrop(e){
   try{if(e.gn)e.gn.disconnect();}catch(x){}
   try{if(e.reg)bcMosPrune(e.reg,{});}catch(x){}
   if(e.wv){try{e.wv.pause();e.wv.removeAttribute('src');e.wv.remove();}catch(x){}}
-  if(e.tm){try{clearInterval(e.tm);e.tm=0;if(window.AndroidWidget)AndroidWidget.release(e.key);}catch(x){}}
+  if(e.tm){try{clearInterval(e.tm);e.tm=0;if(window.AndroidWidget&&!e.pc)AndroidWidget.release(e.key);}catch(x){}}
+  if(e.pcTrack){try{e.pcTrack.stop();}catch(x){}e.pcTrack=null;}
   try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}
   if(e.fr){try{bcCmpTell(e,'stop');}catch(x){}try{e.fr.onload=null;e.fr.src='about:blank';e.fr.remove();}catch(x){}}
 }
@@ -10168,7 +10219,7 @@ function bcCmpDraw(){
     if(_BC.mosaic||_BC.camOff||cmBaseHidden()||!(v&&v.videoWidth>0)){ctx.fillStyle='#000';ctx.fillRect(0,0,cw,ch);}
     if(_BC.mosaic){bcMosDraw(ctx,cw,ch,b);}   // mosaico al aire: todas las camaras
     else if(_BC.camOff||cmBaseHidden()){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
-    else if(v&&v.videoWidth>0){var sc=Math.max(cw/v.videoWidth,ch/v.videoHeight),dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}
+    else if(v&&v.videoWidth>0){var dz=_BC.dz||1,sc=Math.max(cw/v.videoWidth,ch/v.videoHeight)*dz,dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}   // dz = zoom digital (pellizco) cuando la camara no tiene zoom propio
     (_BC.layout||[]).forEach(function(it){
       var e=b.items[it.id];if(!e)return;
       var x=it.x/100*cw,y=it.y/100*ch,w=it.w/100*cw,h=lsItemH(it)/100*ch;
@@ -10706,6 +10757,7 @@ function bcPing(){
 }
 function bcStopLocal(msg){
   var b=_BC;_BC={};
+  try{if(b.pcCap)b.pcCap.getTracks().forEach(function(t){t.stop();});}catch(e){}
   try{if(window.AndroidWidget&&AndroidWidget.keepAwake)AndroidWidget.keepAwake(false);}catch(e){}
   try{bcBurnCleanup(b.burn);}catch(e){}
   try{camCleanup(b);}catch(e){}
@@ -11374,6 +11426,7 @@ function bcMount(){
   try{bcFpsUi();}catch(e){}
   setTimeout(bcFloatFit,50);
   var v=document.getElementById('bcf-v');v.srcObject=_BC.stream;try{v.play();}catch(e){}
+  try{if(v.parentNode){v.parentNode.style.touchAction='none';bcZoomGestures(v.parentNode);}}catch(e){}   // zoom con dos dedos tambien en el recuadro flotante
   document.getElementById('bcf-scr').onclick=bcOpenStage;
   camStyles();document.getElementById('bcf-camb').onclick=camOpenM;camRender();
   document.getElementById('bcf-end').onclick=bcEnd;
@@ -11478,6 +11531,7 @@ async function bcFlip(){
     if(!restored){var fm=(nt.getSettings&&nt.getSettings().facingMode)||'';_BC.cam=(fm==='user'||fm==='environment')?fm:nxt;}
     var v=document.getElementById('bcf-v');if(v&&(!_BC.prog||_BC.prog==='local')){v.srcObject=_BC.stream;}
     var v2=document.getElementById('bcs-v');if(v2&&(!_BC.prog||_BC.prog==='local')){v2.srcObject=_BC.stream;}
+    _BC.zoom=1;_BC.dz=1;_BC.zoomTid=null;try{bcZoomPreview();}catch(e){}   // camara nueva: zoom otra vez en 1x
     if(restored)toast('Este dispositivo no permite cambiar de cámara durante la transmisión.','info');
   }catch(e){toast('No se pudo cambiar de cámara.','error');}
   _BC.flipping=false;
@@ -11768,6 +11822,75 @@ function bcsPanel(which,open){
   if(on&&other)other.classList.remove('open');
   if(on&&which==='plays')_BC.evN=bcEvCount();
 }
+// ══ ZOOM DE LA CAMARA CON DOS DEDOS (como Prism Live) ══════════════════════════════════════════════════════════════════════════════
+// Pellizca sobre el video (fuera de un grafico) para acercar / alejar; doble toque = vuelve a 1x.
+//  - Si la camara tiene zoom (la mayoria de las traseras en Android): zoom REAL de la camara (applyConstraints zoom). No cambia el tamano del video.
+//  - Si no (camara frontal, PC): zoom digital de 1x a 4x, solo cuando los graficos van dentro del video (el lienzo recorta la imagen).
+var _BCZ={busy:false,pend:null,tm:0,warned:false};
+function bcZoomTrack(){try{return(_BC.stream&&_BC.stream.getVideoTracks()[0])||null;}catch(e){return null;}}
+function bcZoomCaps(){
+  var t=bcZoomTrack();
+  try{var c=t&&t.getCapabilities&&t.getCapabilities();if(c&&c.zoom&&c.zoom.max>c.zoom.min)return c.zoom;}catch(e){}
+  return null;
+}
+function bcZoomBadge(txt){
+  var host=document.getElementById('bc-stage')||document.getElementById('bc-float');if(!host)return;
+  var b=document.getElementById('bcz-badge');
+  if(!b){b=document.createElement('div');b.id='bcz-badge';b.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(0,0,0,.65);color:#fff;font-weight:800;font-size:15px;padding:4px 14px;border-radius:16px;pointer-events:none;transition:opacity .25s';document.body.appendChild(b);}
+  b.textContent='\uD83D\uDD0D '+txt;b.style.opacity='1';
+  clearTimeout(_BCZ.tm);_BCZ.tm=setTimeout(function(){var x=document.getElementById('bcz-badge');if(x)x.style.opacity='0';},1100);
+}
+function bcZoomSet(z){
+  var t=bcZoomTrack();if(!t)return;
+  if(_BC.zoomTid!==t.id){_BC.zoomTid=t.id;_BC.zoom=1;_BC.dz=1;}   // cambio de camara: empieza en 1x
+  var caps=bcZoomCaps();
+  if(caps){
+    z=Math.max(caps.min,Math.min(caps.max,z));_BC.zoom=z;_BC.dz=1;
+    _BCZ.pend=z;
+    if(!_BCZ.busy){
+      _BCZ.busy=true;
+      (async function(){
+        while(_BCZ.pend!=null){var v=_BCZ.pend;_BCZ.pend=null;try{await t.applyConstraints({advanced:[{zoom:v}]});}catch(e){}}
+        _BCZ.busy=false;
+      })();
+    }
+    bcZoomBadge(z.toFixed(1)+'\u00D7');
+  }else{
+    var b=_BC.burn;
+    if(!(b&&b.on&&b.mode==='canvas')){   // sin zoom de camara y sin lienzo: no hay forma de acercar lo que se transmite
+      if(!_BCZ.warned){_BCZ.warned=true;toast('Esta cámara no tiene zoom. Activa "gráficos dentro del video" para usar zoom digital.','info');}
+      return;
+    }
+    z=Math.max(1,Math.min(4,z));_BC.dz=z;_BC.zoom=z;
+    bcZoomBadge(z.toFixed(1)+'\u00D7 digital');
+  }
+  bcZoomPreview();
+}
+// Zoom digital: la vista previa de la pantalla (video suelto) se acerca igual; con el lienzo ya sale recortado desde bcCmpDraw
+function bcZoomPreview(){
+  var dz=_BC.dz||1,b=_BC.burn,onCanvas=!!(b&&b.on&&b.mode==='canvas');
+  ['bcf-v','bcs-v'].forEach(function(id){var v=document.getElementById(id);if(v)v.style.transform=(dz>1&&!onCanvas)?'scale('+dz+')':'';});
+}
+function bcZoomReset(){var caps=bcZoomCaps();bcZoomSet(caps?Math.max(caps.min,Math.min(caps.max,1)):1);}
+function bcZoomGestures(el){
+  if(!el||el._zg)return;el._zg=1;
+  var d0=0,z0=1,on=false,lastTap=0;
+  var dist=function(e){var a=e.touches[0],b=e.touches[1];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);};
+  var free=function(t){return!(t.target&&t.target.closest&&t.target.closest('.lsi,.bcc,.bcl-bar,.bcs-tray,.bcs-right,button,select,input'));};
+  el.addEventListener('touchstart',function(e){
+    if(e.touches.length===2&&free(e.touches[0])&&free(e.touches[1])&&bcZoomTrack()){on=true;d0=dist(e)||1;z0=_BC.zoom||1;}else on=false;
+  },{passive:true});
+  el.addEventListener('touchmove',function(e){
+    if(!on||e.touches.length!==2)return;
+    e.preventDefault();bcZoomSet(z0*(dist(e)/d0));
+  },{passive:false});
+  el.addEventListener('touchend',function(e){
+    if(e.touches.length<2)on=false;
+    if(e.touches.length===0&&e.changedTouches.length===1&&free(e.changedTouches[0])){   // doble toque = 1x
+      var n=Date.now();if(n-lastTap<300&&(_BC.zoom||1)!==1){bcZoomReset();}lastTap=n;
+    }
+  },{passive:true});
+}
 function bcsGestures(el){
   var sx=null,sy=0,tTop=0;
   el.addEventListener('touchstart',function(e){
@@ -11827,6 +11950,7 @@ function bcOpenStage(){
   document.body.appendChild(el);
   try{bcLockUi();bcFpsUi();}catch(e){}
   var v=document.getElementById('bcs-v');v.srcObject=_BC.stream;try{v.play();}catch(e){}
+  try{var _zs=document.getElementById('bcs-stage');if(_zs)_zs.style.touchAction='none';bcZoomGestures(_zs);bcZoomPreview();}catch(e){}
   _BC.evN=null;
   try{
     el.classList.toggle('bcs-live',bcLiveMode());bcsGestures(el);
