@@ -8787,6 +8787,15 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
     ctx.save();bcMosShape(ctx,cshp,x,y,w,h);ctx.clip();
     var ck=Math.max(w/csw,h/csh),cw2=csw*ck,ch2=csh*ck;ctx.drawImage(csrc,x+(w-cw2)/2,y+(h-ch2)/2,cw2,ch2);ctx.restore();
     ctx.save();bcMosShape(ctx,cshp,x,y,w,h);ctx.lineWidth=Math.max(2,cw/320);ctx.strokeStyle='rgba(255,255,255,.9)';ctx.stroke();ctx.restore();
+    if(d.nm!==false){   // etiqueta con el nombre, abajo a la izquierda
+      var cnm=cmNameOf(d);
+      if(cnm){
+        var cfs=Math.max(10,w*0.075);ctx.save();ctx.font='700 '+cfs+'px "Barlow Condensed",Arial,sans-serif';
+        var cpd=cfs*0.6,ctw=Math.min(w*0.88-2*cpd,ctx.measureText(cnm).width),cph=cfs*1.5,cpw=ctw+2*cpd,cpx=x+w*0.04,cpy=y+h-cph-h*0.05;
+        bcRR(ctx,cpx,cpy,cpw,cph,cph/2);ctx.fillStyle='#2563eb';ctx.fill();
+        ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(cnm,cpx+cpd,cpy+cph/2+cfs*0.04,ctw);ctx.restore();
+      }
+    }
   }else if(e.kind==='wg'&&e.nat){
     // widget copiado de la pantalla (YouTube / Vimeo / web): se pinta completo, sin deformarse
     if(!e.ok||!e.im||!e.im.naturalWidth)return;
@@ -9017,7 +9026,7 @@ function cmLayer(id){return(_BC.layout||[]).filter(function(x){return x.page==='
 function cmDomFill(x,d){
   var stage=!!(x.closest&&x.closest('.lse')),st=cmStream(d.c);
   var hasBg=!!(d.bg&&d.bg!=='none');
-  var key='cm'+(d.c||'')+(d.sh||'')+(st?'1':'0')+(hasBg?d.bg:'');
+  var key='cm'+(d.c||'')+(d.sh||'')+(st?'1':'0')+(hasBg?d.bg:'')+(d.nm===false?'':'n'+cmNameOf(d));
   var v=x.querySelector('video,canvas');
   if(x._sig===key&&v&&(hasBg||(v.srcObject&&v.srcObject._src===st)))return;x._sig=key;
   x.className='lsx wg';x.innerHTML='';
@@ -9031,20 +9040,34 @@ function cmDomFill(x,d){
       var cs2=cmStream(d.c);if(cs2){cmWant(d.c,d.bg,cs2);var sg=_CMS.srcs[d.c];if(sg&&sg.ready){if(cnv.width!==sg.cv.width){cnv.width=sg.cv.width;cnv.height=sg.cv.height;}cc.drawImage(sg.cv,0,0);}}
       setTimeout(paint,70);
     })();
+    cmNameTag(x,d);
     return;
   }
   var vv=document.createElement('video');vv.muted=true;vv.setAttribute('playsinline','');vv.autoplay=true;vv.srcObject=bcPrevStream(st);
   vv.style.cssText='width:100%;height:100%;object-fit:cover;background:#000;'+(d.sh==='circle'?'border-radius:50%;':(d.sh==='round'?'border-radius:14px;':''));
   x.appendChild(vv);try{vv.play();}catch(e){}
+  cmNameTag(x,d);
+}
+// Etiqueta con el nombre de la camara (pildora azul abajo a la izquierda, como en los directos con invitados). Se apaga por camara en "Camara en cuadro".
+function cmNameOf(d){var n='';try{n=camNameOf(d.c);}catch(e){}return String(n||d.n||'').slice(0,24);}
+function cmNameTag(x,d){
+  if(d.nm===false)return;var nm=cmNameOf(d);if(!nm)return;
+  var wpx=x.clientWidth||300,fs=Math.max(11,Math.round(wpx*0.075));
+  var t=document.createElement('div');t.textContent=nm;
+  t.style.cssText='position:absolute;left:4%;bottom:5%;max-width:88%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:#2563eb;color:#fff;font-weight:700;font-family:"Barlow Condensed",Arial,sans-serif;font-size:'+fs+'px;line-height:1.5;padding:0 '+Math.round(fs*0.6)+'px;border-radius:'+fs+'px;pointer-events:none';
+  x.style.position='relative';x.appendChild(t);
 }
 function cmBodyHtml(){
   var shn={normal:'Cuadro',round:'Redondeado',circle:'Círculo'};
-  return'<div style="font-size:12px;color:var(--t2);margin-bottom:10px">Toca <b>Poner</b> para colocar la imagen de una cámara como un cuadro sobre la transmisión; luego muévelo y cámbiale el tamaño en tu Pantalla. Puedes poner varias.</div>'
+  var nOn=(_BC.layout||[]).filter(function(x){return x.page==='cm';}).length;
+  return'<div style="font-size:12px;color:var(--t2);margin-bottom:10px">Toca <b>Poner</b> para colocar la imagen de una cámara como un cuadro sobre la transmisión; luego muévelo y cámbiale el tamaño en tu Pantalla. Puedes poner varias. Cada cuadro muestra el nombre de la cámara.</div>'
+    +(nOn>1?'<div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap"><button type="button" class="btn bs" style="flex:1" onclick="cmArrange(\'left\')">&#11013;&#65039; Columna a la izquierda</button><button type="button" class="btn bs" style="flex:1" onclick="cmArrange(\'right\')">Columna a la derecha &#10145;&#65039;</button></div>':'')
     +cmSources().map(function(sr){
       var ly=cmLayer(sr.id),on=!!ly,d=(ly&&ly.d)||{};
       return'<div style="border:2px solid '+(on?'var(--acc)':'var(--bdr)')+';border-radius:10px;padding:8px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
         +'<div style="flex:1;min-width:120px"><div style="font-weight:700;font-size:13px">&#128247; '+nfEsc(sr.name)+'</div><div style="font-size:11px;color:var(--t3)">'+(sr.ok?(on?'<b style="color:var(--acc)">en pantalla</b>':'disponible'):'sin señal')+'</div></div>'
         +(on?'<button type="button" class="btn bs" style="padding:5px 9px" onclick="cmShape(\''+sr.id+'\')" title="Forma del cuadro">'+shn[d.sh||'normal']+'</button><button type="button" class="btn bs" style="padding:5px 9px" onclick="cmBgOpenM(\''+sr.id+'\')" title="Fondo detrás de ti">&#128444;&#65039; Fondo: '+nfEsc(cmBgName(d.bg))+'</button>':'')
+        +(on?'<button type="button" class="btn bs" style="padding:5px 9px" onclick="cmNameToggle(\''+sr.id+'\')" title="Mostrar / ocultar el nombre sobre el cuadro">&#127991;&#65039; '+(d.nm===false?'Sin nombre':'Nombre')+'</button>':'')
         +'<button type="button" class="btn '+(on?'bs':'bp')+'" style="padding:5px 10px" onclick="cmToggle(\''+sr.id+'\')">'+(on?'Quitar':'Poner')+'</button></div>';
     }).join('');
 }
@@ -9060,6 +9083,20 @@ function cmToggle(id){
   var sr=cmSources().filter(function(x){return x.id===id;})[0];if(!sr)return;
   var n=(_BC.layout||[]).filter(function(x){return x.page==='cm';}).length;
   if(bcXAdd('cm',{c:id,n:sr.name.slice(0,24),sh:'normal'},{x:68-Math.min(n,3)*3,y:6+Math.min(n,3)*3,w:28,h:28})){bcXNeedBurn();cmRefresh();}
+}
+function cmNameToggle(id){
+  var ly=cmLayer(id);if(!ly)return;ly.d.nm=(ly.d.nm===false);
+  try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+  bcCommitLayout();cmRefresh();
+}
+// Acomoda todas las camaras en cuadro en una columna (tiles 4:3, como en un directo con invitados); si no caben, siguen en una segunda columna
+function cmArrange(side){
+  var its=(_BC.layout||[]).filter(function(x){return x.page==='cm';});
+  if(!its.length){toast('Primero pon al menos una cámara en cuadro.','info');return;}
+  var tw=16,th=Math.round(tw*(16/9)/(4/3)*10)/10,gap=1.5,x0=side==='right'?100-tw-1.5:1.5,y0=3,rows=Math.max(1,Math.floor((100-y0)/(th+gap)));
+  its.forEach(function(it,i){var col=Math.floor(i/rows),row=i%rows;it.x=x0+(side==='right'?-col:col)*(tw+gap);it.y=y0+row*(th+gap);it.w=tw;it.h=th;});
+  try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+  bcCommitLayout();toast('Cámaras acomodadas en columna. Puedes mover cada una a tu gusto.','success');
 }
 function cmShape(id){
   var ly=cmLayer(id);if(!ly)return;var o=['normal','round','circle'],d=ly.d;
