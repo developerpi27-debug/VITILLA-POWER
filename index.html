@@ -8927,11 +8927,48 @@ function vfBodyHtml(){
       +'<button type="button" class="btn '+(on?'bs':'bp')+'" style="padding:5px 10px" onclick="vfToggle(\''+f.id+'\')">'+(on?'Quitar':'Poner')+'</button>'
       +'<button type="button" class="btn bs" style="padding:5px 8px" title="Cambiar nombre" onclick="vfRename(\''+f.id+'\')">&#9999;&#65039;</button>'
       +'<button type="button" class="btn bs" style="padding:5px 8px" title="Eliminar de mi biblioteca" onclick="vfDelete(\''+f.id+'\')">&#128465;</button></div>'
-      +(on?'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'+bt('pa',d.pa?'&#9654;&#65039; Seguir':'&#9208;&#65039; Pausar','Pausar o seguir')+bt('rs','&#128260; Reiniciar','Volver al inicio')+bt('mu',d.mu?'&#128263; Sin sonido':'&#128266; Con sonido','Silenciar o activar el sonido')+bt('lp',d.lp?'&#128257; Bucle: sí':'&#10145;&#65039; Bucle: no','Repetir al terminar')+'</div>':'')
+      +(on?'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">'+bt('pa',d.pa?'&#9654;&#65039; Seguir':'&#9208;&#65039; Pausar','Pausar o seguir')+bt('rs','&#128260; Reiniciar','Volver al inicio')+bt('mu',d.mu?'&#128263; Sin sonido':'&#128266; Con sonido','Silenciar o activar el sonido')+bt('lp',d.lp?'&#128257; Bucle: sí':'&#10145;&#65039; Bucle: no','Repetir al terminar')+'</div>'
+        +'<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><button type="button" class="btn bs" style="padding:4px 9px" title="Retroceder 10 segundos" onclick="vfSeek(\''+f.id+'\',\'d\',-10)">&#9194; 10</button>'
+        +'<input type="range" id="vfsk-'+f.id+'" min="0" max="1000" value="0" style="flex:1;min-width:60px" onpointerdown="_skDrag=1" onpointerup="_skDrag=0" onchange="_skDrag=0" oninput="vfSeek(\''+f.id+'\',\'f\',this.value/1000)">'
+        +'<button type="button" class="btn bs" style="padding:4px 9px" title="Adelantar 10 segundos" onclick="vfSeek(\''+f.id+'\',\'d\',10)">10 &#9193;</button></div>'
+        +'<div style="font-size:11px;color:var(--t3);text-align:right;margin-top:2px" id="vft-'+f.id+'">0:00 / 0:00</div>':'')
       +'</div>';}).join('')
     :'<div class="empty" style="padding:18px 8px"><div style="font-size:30px">&#127916;</div><div>Aún no has subido videos.</div></div>';
   return'<div style="font-size:12px;color:var(--t2);margin-bottom:10px">Sube videos de tu dispositivo (MP4 o WebM'+(vfMaxMb()>0?', hasta '+vfMaxMb()+' MB cada uno':'')+'), toca <b>Poner</b> y luego muévelos y ajusta su tamaño sobre el video. Salen dentro de la transmisión con su sonido. Se guardan solo en este dispositivo ('+(mb/1048576).toFixed(1)+' MB).</div>'+rows;
 }
+// ── ADELANTAR / RETROCEDER (videos de la galeria / PC) ──
+// Se guarda como una orden en la capa (d.sk = {m:'d' relativo en segundos | 'f' fraccion 0..1, v:valor, n:contador}); la reciben el video que se transmite (bcVfApply)
+// y el de tu Pantalla (vfDomFill) y cada uno salta en su propio video.
+var _skDrag=0;
+function skFmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2);}
+function skApply(v,sk){
+  if(!v||!sk)return;
+  try{
+    var dur=v.duration||0,mx=Math.max(0,dur-0.05);
+    if(sk.m==='f'){if(dur)v.currentTime=Math.max(0,Math.min(mx,sk.v*dur));}
+    else v.currentTime=Math.max(0,Math.min(mx||1e9,(v.currentTime||0)+sk.v));
+  }catch(e){}
+}
+function vfSeek(k,m,val){
+  vfLayers(k).forEach(function(x){var d=x.d=x.d||{};d.sk={m:m,v:val,n:((d.sk&&d.sk.n)||0)+1};});
+  try{bcBurnRedraw();}catch(e){}try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}
+}
+function vfVideoOf(k){
+  var ly=vfLayers(k)[0];if(!ly)return null;
+  var e=_BC.burn&&_BC.burn.items&&_BC.burn.items[ly.id];
+  return(e&&e.wv)||document.querySelector('.lsi[data-id="'+ly.id+'"] video');
+}
+setInterval(function(){
+  if(_skDrag)return;
+  try{
+    var c=_PLY.vis.cur,s=document.getElementById('plsk');
+    if(s&&c&&c.kind==='v'&&c.el){var d=c.el.duration||0;s.value=d?Math.round(1000*(c.el.currentTime||0)/d):0;var l=document.getElementById('plst');if(l)l.textContent=skFmt(c.el.currentTime)+' / '+skFmt(d);}
+    Array.prototype.forEach.call(document.querySelectorAll('[id^="vfsk-"]'),function(r){
+      var k=r.id.slice(5),v=vfVideoOf(k);if(!v)return;var d=v.duration||0;
+      r.value=d?Math.round(1000*(v.currentTime||0)/d):0;var l=document.getElementById('vft-'+k);if(l)l.textContent=skFmt(v.currentTime)+' / '+skFmt(d);
+    });
+  }catch(e){}
+},500);
 function vfRefresh(){var b=document.getElementById('vf-body');if(b){var sc=b.scrollTop;b.innerHTML=vfBodyHtml();b.scrollTop=sc;}}
 async function vfOpenM(){
   if(!_BC.id){toast('Primero inicia la transmisión','info');return;}
@@ -8984,14 +9021,14 @@ async function vfDelete(k){
 // Tu Pantalla (y la app de quien lo tenga): el video suena en silencio; el sonido va por el mezclador del compositor
 function vfDomFill(x,d){
   var f=_PLY.files[d.k],stage=!!(x.closest&&x.closest('.lse')),key='vf'+(d.k||'')+(f?'1':'0')+(d.lp?1:0)+(d.pa?1:0)+(d.rs||0);
-  if(x._sig===key)return;x._sig=key;
+  if(x._sig===key){if(d.sk&&x._skn!==d.sk.n){x._skn=d.sk.n;skApply(x.querySelector('video'),d.sk);}return;}x._sig=key;x._skn=(d.sk&&d.sk.n)||0;
   x.className='lsx wg';x.innerHTML='';
   if(!f){x.innerHTML=stage?'<div class="pl-ph">&#127916; Video<br><small>No está en este dispositivo</small></div>':'';return;}
   var v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.loop=!!d.lp;v.src=plUrl(d.k);v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
   x.appendChild(v);if(!d.pa){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}
 }
 function bcVfEntry(d){
-  var e={kind:'vf',k:d.k,ok:false,err:false,wv:null,gn:null,rs:parseInt(d.rs)||0,t0:performance.now()},f=_PLY.files[d.k];
+  var e={kind:'vf',k:d.k,ok:false,err:false,wv:null,gn:null,rs:parseInt(d.rs)||0,skn:(d.sk&&d.sk.n)||0,t0:performance.now()},f=_PLY.files[d.k];
   if(!f){e.err=true;return e;}
   var v=document.createElement('video');v.setAttribute('playsinline','');v.loop=!!d.lp;v.preload='auto';
   v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
@@ -9005,6 +9042,7 @@ function bcVfApply(e,d){
   var v=e.wv;if(!v)return;
   v.loop=!!d.lp;if(e.gn)e.gn.gain.value=d.mu?0:1;
   var rs=parseInt(d.rs)||0;if(rs!==e.rs){e.rs=rs;try{v.currentTime=0;}catch(x){}}
+  if(d.sk&&d.sk.n!==e.skn){e.skn=d.sk.n;skApply(v,d.sk);}   // adelantar / retroceder
   if(d.pa){if(!v.paused)v.pause();}
   else if(v.paused){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}
 }
@@ -9686,7 +9724,9 @@ function plcPos(){var p={};try{p=JSON.parse(bcLsGet('vp_plc')||'{}');}catch(e){}
 function plcSave(p){bcLsSet('vp_plc',JSON.stringify(p));}
 function plcMinToggle(){var p=plcPos();p.min=!p.min;plcSave(p);plcRefresh();}
 function plcAudCtl(){var a=_PLY.aud;return'<button onclick="plAudSet(_PLY.aud.idx-1,true)" title="Anterior">&#9198;</button><button onclick="plAudToggle()" title="'+(a.playing?'Pausar':'Reproducir')+'">'+(a.playing?'&#9208;':'&#9654;')+'</button><button onclick="plAudSet(_PLY.aud.idx+1,true)" title="Siguiente">&#9197;</button>';}
-function plcVisCtl(){var v=_PLY.vis;return'<button onclick="plVisSet(_PLY.vis.idx-1)" title="Anterior">&#9198;</button><button onclick="plVisToggle()" title="'+(v.playing?'Pausar':'Reproducir')+'">'+(v.playing?'&#9208;':'&#9654;')+'</button><button onclick="plVisSet(_PLY.vis.idx+1)" title="Siguiente">&#9197;</button>';}
+function plSeekRel(dt){var c=_PLY.vis.cur;if(!c||c.kind!=='v')return;skApply(c.el,{m:'d',v:dt});}
+function plSeekAbs(f){var c=_PLY.vis.cur;if(!c||c.kind!=='v')return;skApply(c.el,{m:'f',v:f});}
+function plcVisCtl(){var v=_PLY.vis,isV=!!(v.cur&&v.cur.kind==='v');return'<button onclick="plVisSet(_PLY.vis.idx-1)" title="Anterior">&#9198;</button>'+(isV?'<button onclick="plSeekRel(-10)" title="Retroceder 10 s">&#9194;</button>':'')+'<button onclick="plVisToggle()" title="'+(v.playing?'Pausar':'Reproducir')+'">'+(v.playing?'&#9208;':'&#9654;')+'</button>'+(isV?'<button onclick="plSeekRel(10)" title="Adelantar 10 s">&#9193;</button>':'')+'<button onclick="plVisSet(_PLY.vis.idx+1)" title="Siguiente">&#9197;</button>';}
 function plcHtml(){
   var p=plcPos(),a=_PLY.aud,v=_PLY.vis,af=_PLY.files[a.ids[a.idx]],vf=v.cur&&v.cur.f,title=nfEsc(_PLY.name||'Playlist');
   var useAud=a.ids.length&&(a.playing||(a.el&&a.el.src)||!v.ids.length);
@@ -9742,6 +9782,7 @@ function plRenderM(){
     +'<div class="xsec">&#128444;&#65039; Imágenes y videos (salen dentro del video)</div>'
     +(v.ids.length?v.ids.map(function(id,i){return plRow(id,'m',i===v.idx&&!!v.cur);}).join(''):'<div style="font-size:12px;color:var(--t3);margin-bottom:6px">Sin imágenes ni videos.</div>')
     +'<div class="xctl"><button onclick="plPick(\'m\')">+ Agregar imágenes / videos</button><button onclick="plVisSet(_PLY.vis.idx-1)">&#9198;</button><button onclick="plVisToggle()">'+(v.playing?'&#9208;':'&#9654;')+'</button><button onclick="plVisSet(_PLY.vis.idx+1)">&#9197;</button></div>'
+    +((v.cur&&v.cur.kind==='v')?'<div class="xctl" style="font-size:12px;gap:6px"><button onclick="plSeekRel(-10)" title="Retroceder 10 segundos">&#9194; 10</button><input type="range" id="plsk" min="0" max="1000" value="0" style="flex:1;min-width:60px" onpointerdown="_skDrag=1" onpointerup="_skDrag=0" onchange="_skDrag=0" oninput="plSeekAbs(this.value/1000)"><button onclick="plSeekRel(10)" title="Adelantar 10 segundos">10 &#9193;</button><span id="plst" style="min-width:76px;text-align:right">0:00 / 0:00</span></div>':'')
     +'<div class="xctl" style="font-size:12px">Segundos por imagen <input type="number" min="2" max="120" value="'+v.secs+'" onchange="plSecs(this.value)" style="width:70px" class="fi"></div>'
     +'<button class="btn '+(onScr?'bs':'bp')+'" style="width:100%;margin-top:6px" onclick="plPutItem()">'+(onScr?'Quitar la playlist de la pantalla':'Mostrar la playlist en la pantalla')+'</button>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:8px;line-height:1.5">Los archivos se guardan en este dispositivo ('+(mb/1048576).toFixed(1)+' MB). La playlist de imágenes y videos se ve dentro del video (se activa solo "Gráficos dentro del video"); muévela y cámbiale el tamaño en tu Pantalla como un gráfico. La música se mezcla con tu micrófono. Toca un nombre para reproducirlo.</div>';
@@ -10466,7 +10507,7 @@ function openBroadcastM(gid){
     +'<div class="mbd">'
     +'<div style="font-size:13px;color:var(--t2);margin-bottom:12px">'+nfEsc((teamOf(gm.awayTeamId)||{}).name||'Visitante')+' vs '+nfEsc((teamOf(gm.homeTeamId)||{}).name||'Local')+'</div>'
     +'<div class="fr c2"><div class="fg"><label class="fl">Cámara</label><select class="fi" id="bc-cam"><option value="environment">Trasera</option><option value="user">Delantera</option></select></div>'
-    +'<div class="fg"><label class="fl">Calidad</label><select class="fi" id="bc-res"><option value="720" selected>720p (recomendada)</option><option value="1080">1080p (exige mucho al celular con gráficos en el video)</option><option value="480">480p (poca señal)</option></select></div></div>'
+    +'<div class="fg"><label class="fl">Calidad</label><select class="fi" id="bc-res"><option value="720" selected>720p (recomendada)</option><option value="1080">1080p (exige mucho al equipo con gráficos en el video)</option><option value="480">480p (poca señal)</option></select></div></div>'
     +'<div class="fg" id="bc-devfg" style="display:none"><label class="fl">Cámara de este equipo (cámara 1)</label><select class="fi" id="bc-dev"><option value="">Automática (según Trasera / Delantera)</option></select></div>'
     +'<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;cursor:pointer"><input type="checkbox" id="bc-mic" checked style="accent-color:var(--acc);width:16px;height:16px"> Transmitir con micrófono</label>'
     +(canSave?'<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0;cursor:pointer"><input type="checkbox" id="bc-rec" checked style="accent-color:var(--acc);width:16px;height:16px"> Guardar la transmisión (queda en el módulo Transmisiones)</label>'
@@ -10674,24 +10715,31 @@ function bcHeatCheck(rep,outFps){
   var b=_BC.burn,lag=!!(b&&b.on&&b.mode==='canvas'&&b.dl&&b.dl>Math.max(33,bcFpsTick())*1.8);
   var press=_BC.pressure==='serious'||_BC.pressure==='critical';
   h.lagN=lag?((h.lagN||0)+1):0;
-  if(h.lagN>=3&&!_BC.eco&&!_BC.autoEcoDone){_BC.autoEcoDone=true;bcEcoSet(true,true);toast('El celular no daba abasto y el video se entrecortaba: se activó el modo ahorro automáticamente (20 cuadros por segundo). Cuando se enfríe, toca FPS para volver a 30.','info');return;}
+  if(h.lagN>=3&&!_BC.eco&&!_BC.autoEcoDone){_BC.autoEcoDone=true;bcEcoSet(true,true);toast('El '+(bcIsPhone()?'celular':'equipo')+' no daba abasto y el video se entrecortaba: se activó el modo ahorro automáticamente (20 cuadros por segundo). Cuando se enfríe, toca FPS para volver a 30.','info');return;}
   if(cpuLim||lag||press||encMs>28){h.n++;h.ok=0;}else{h.ok++;if(h.ok>=6)h.n=0;}   // 4 de las ultimas lecturas (cada 3 s) = al limite; 18 s tranquilo = se calmo
   var hot=h.n>=4||_BC.pressure==='critical';
   if(hot&&!h.hot){h.hot=true;bcHeatAlert();}
   else if(!hot&&h.hot&&h.ok>=10){h.hot=false;bcHeatUi();}
   else if(h.hot&&Date.now()-h.last>180000)bcHeatAlert();   // recordatorio cada 3 min mientras siga igual
-  if(!h.tip30&&Date.now()-_BC.t0>30*60000&&!_BC.eco){h.tip30=true;toast('Llevas 30 minutos transmitiendo. Si el celular se siente caliente, activa el Modo ahorro (🎨 Gráficos dentro del video).','info');}
+  if(!h.tip30&&Date.now()-_BC.t0>30*60000&&!_BC.eco){h.tip30=true;if(bcIsPhone())toast('Llevas 30 minutos transmitiendo. Si el celular se siente caliente, activa el Modo ahorro (🎨 Gráficos dentro del video).','info');}
 }
+// El aviso de "al limite" se adapta al equipo: celular (calor, bateria, funda) o PC (otros programas, aceleracion grafica, energia)
+function bcIsPhone(){
+  try{return !!IS_NATIVE_APP||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||(navigator.maxTouchPoints>1&&Math.min(screen.width,screen.height)<900);}catch(e){return false;}
+}
+function bcDevWord(){return bcIsPhone()?'celular':'PC';}
 function bcHeatAlert(){
   var h=_BC.heat;if(!h)return;h.last=Date.now();bcHeatUi();
-  toast('🔥 El celular está trabajando al límite y puede calentarse. Activa el Modo ahorro o toca "Consejos".','error');
-  try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
+  if(bcIsPhone()){
+    toast('🔥 El celular está trabajando al límite y puede calentarse. Activa el Modo ahorro o toca "Consejos".','error');
+    try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch(e){}
+  }else toast('🔥 La PC está trabajando al límite y el video puede entrecortarse. Cierra otros programas, activa el Modo ahorro o toca "Consejos".','error');
 }
 function bcHeatUi(){
   var show=!!(_BC.heat&&_BC.heat.hot),b=document.getElementById('bcf-heat');
   if(b){
     b.style.display=show?'flex':'none';
-    b.innerHTML=show?'<span style="flex:1;min-width:90px">&#128293; Celular al límite</span>'+(_BC.eco?'':'<button type="button" onclick="bcEcoSet(true)">Ahorro</button>')+'<button type="button" onclick="bcHeatTips()">Consejos</button>':'';
+    b.innerHTML=show?'<span style="flex:1;min-width:90px">&#128293; '+(bcIsPhone()?'Celular':'PC')+' al límite</span>'+(_BC.eco?'':'<button type="button" onclick="bcEcoSet(true)">Ahorro</button>')+'<button type="button" onclick="bcHeatTips()">Consejos</button>':'';
   }
   var l=document.getElementById('bcl-heat');if(l)l.style.display=show?'':'none';
 }
@@ -10702,18 +10750,26 @@ function bcHeatClearGfx(){
 }
 function bcHeatTips(){
   if(!_BC.id)return;
-  showM('<div class="mhd"><div class="mtl">&#128293; Que el celular no se caliente</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd">'
+  var ph=bcIsPhone();
+  showM('<div class="mhd"><div class="mtl">&#128293; '+(ph?'Que el celular no se caliente':'Que la PC no se sobrecargue')+'</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd">'
     +'<div style="font-size:13px;color:var(--t2);margin-bottom:10px">Transmitir usa cámara, pantalla, procesador y datos a la vez. Esto es lo que más ayuda, de lo más efectivo a lo menos:</div>'
     +'<div class="bc-fpsbox" style="margin-bottom:12px;padding:10px;border:1px solid var(--bdr);border-radius:10px">'+bcFpsInner()+'</div>'
     +'<button class="btn '+(_BC.eco?'bs':'bp')+'" style="width:100%;margin-bottom:8px" onclick="bcEcoSet('+(!_BC.eco)+');cM()">&#127807; '+(_BC.eco?'Desactivar':'Activar')+' Modo ahorro</button>'
     +'<button class="btn bs" style="width:100%;margin-bottom:12px" onclick="cM();bcHeatClearGfx()">&#127912; Quitar gráficos e imágenes del video</button>'
-    +'<ul style="font-size:13px;line-height:1.55;padding-left:18px;margin:0 0 10px">'
+    +(ph?'<ul style="font-size:13px;line-height:1.55;padding-left:18px;margin:0 0 10px">'
     +'<li><b>Baja el brillo</b> de la pantalla al mínimo cómodo: es de lo que más calienta.</li>'
     +'<li><b>Quítale la funda</b> y no lo dejes al sol ni sobre superficies calientes; un ventilador o una superficie fresca ayuda mucho.</li>'
     +'<li>Si está <b>cargando</b>, usa un cargador normal (la carga rápida calienta) o desconéctalo si la batería alcanza.</li>'
     +'<li>Cierra las <b>otras apps</b> en segundo plano.</li>'
     +'<li>Usa <b>Wi-Fi</b> en vez de datos móviles si puedes.</li>'
     +'<li>Menos gráficos a la vez = menos trabajo. Quita los que no necesites.</li></ul>'
+    :'<ul style="font-size:13px;line-height:1.55;padding-left:18px;margin:0 0 10px">'
+    +'<li>Cierra las <b>otras pestañas y programas</b> (sobre todo videos, juegos y otras transmisiones).</li>'
+    +'<li>En Chrome o Edge activa <b>"Usar aceleración gráfica cuando esté disponible"</b> (Configuración → Sistema) y reinicia el navegador.</li>'
+    +'<li>Si es una laptop, conéctala a la <b>corriente</b> y usa el plan de energía de <b>alto rendimiento</b>.</li>'
+    +'<li>Baja la calidad a <b>720p</b>: 1080p con gráficos dentro del video exige bastante al procesador.</li>'
+    +'<li>Usa <b>cable de red</b> en vez de Wi-Fi si puedes.</li>'
+    +'<li>Menos gráficos, cámaras y widgets a la vez = menos trabajo. Quita los que no necesites.</li></ul>')
     +'<button class="btn bs" style="width:100%" onclick="cM()">Cerrar</button></div>');
 }
 // Diagnostico: cuanto video esta SALIENDO realmente hacia Cloudflare (si marca "SIN ENVÍO", la camara/red no esta mandando datos)
@@ -10740,7 +10796,7 @@ async function bcStats(){
         if(_BC.lowN===3)toast('La cámara no está enviando video a Cloudflare. Revisa tu conexión o cambia de cámara.','error');
         // Envio detenido ~18 s: se reinicia la conexion una vez cada 2 minutos (si fue la red o el codificador, se recupera solo)
         if(_BC.lowN>=8&&(!_BC.lastRe||Date.now()-_BC.lastRe>180000)){_BC.lastRe=Date.now();_BC.lowN=0;try{bcReconnect();}catch(x){}}}
-      else{_BC.lowN=0;e.textContent='EN VIVO'+(kbps!=null?' · '+(kbps>=1000?(kbps/1000).toFixed(1)+' Mbps':kbps+' kbps'):'')+(lim==='bandwidth'?' · red':((lim==='cpu'&&fps&&fps<bcFps()*0.85)?' · celular':''))+((kbps!=null&&kbps<400&&fps>=15&&lim!=='bandwidth')?' · imagen casi quieta':'');e.className=(lim==='bandwidth'||(lim==='cpu'&&fps&&fps<bcFps()*0.85))?'bcf-warn':'';}
+      else{_BC.lowN=0;e.textContent='EN VIVO'+(kbps!=null?' · '+(kbps>=1000?(kbps/1000).toFixed(1)+' Mbps':kbps+' kbps'):'')+(lim==='bandwidth'?' · red':((lim==='cpu'&&fps&&fps<bcFps()*0.85)?' · '+(bcIsPhone()?'celular':'PC'):''))+((kbps!=null&&kbps<400&&fps>=15&&lim!=='bandwidth')?' · imagen casi quieta':'');e.className=(lim==='bandwidth'||(lim==='cpu'&&fps&&fps<bcFps()*0.85))?'bcf-warn':'';}
     }else if(cs!=='new'){e.textContent=cs==='connecting'?'Conectando…':'Reconectando…';e.className='bcf-warn';}
     e.title='Input en Cloudflare (Live inputs): vp-'+_BC.gid+(_BC.uid?' · '+_BC.uid:'')+' · conexión: '+cs;
   }catch(x){}
@@ -10760,7 +10816,7 @@ function bcAdapt(lim,fps,cs){
     // hace que YouTube lo muestre chiquito dentro de un recuadro negro. Solo se baja la carga con menos cuadros por segundo y menos bitrate.
     if(_BC.adapt===1&&!_BC.eco){try{bcEcoSet(true,true);}catch(x){}}
     bcEncApply();
-    toast((lim==='bandwidth'?'La red no daba abasto':'El celular entregaba pocos cuadros')+': se bajaron los cuadros por segundo y el bitrate (el tamaño del video no cambia) para que no se corte.','info');
+    toast((lim==='bandwidth'?'La red no daba abasto':'El '+(bcIsPhone()?'celular':'equipo')+' entregaba pocos cuadros')+': se bajaron los cuadros por segundo y el bitrate (el tamaño del video no cambia) para que no se corte.','info');
   }
 }
 function bcStatus(t){var e=document.getElementById('bcf-st');if(e){e.textContent=t;e.className=t==='EN VIVO'?'':'bcf-warn';}}
@@ -11879,16 +11935,26 @@ function bcZoomBadge(txt){
 }
 function bcZoomSet(z){
   var t=bcZoomTrack();if(!t)return;
-  if(_BC.zoomTid!==t.id){_BC.zoomTid=t.id;_BC.zoom=1;_BC.dz=1;}   // cambio de camara: empieza en 1x
-  var caps=bcZoomCaps();
+  if(_BC.zoomTid!==t.id){_BC.zoomTid=t.id;_BC.zoom=1;_BC.dz=1;_BC.zoomHwFail=false;}   // cambio de camara: empieza en 1x
+  var caps=_BC.zoomHwFail?null:bcZoomCaps();
   if(caps){
     z=Math.max(caps.min,Math.min(caps.max,z));_BC.zoom=z;_BC.dz=1;
     _BCZ.pend=z;
     if(!_BCZ.busy){
       _BCZ.busy=true;
       (async function(){
-        while(_BCZ.pend!=null){var v=_BCZ.pend;_BCZ.pend=null;try{await t.applyConstraints({advanced:[{zoom:v}]});}catch(e){}}
+        var last=null,err=null;
+        while(_BCZ.pend!=null){var v=_BCZ.pend;_BCZ.pend=null;last=v;try{await t.applyConstraints({advanced:[{zoom:v}]});err=null;}catch(e){err=e;}}
         _BCZ.busy=false;
+        // Verifica que la camara SI aplico el zoom (algunos Android / WebView aceptan la orden y no hacen nada): si no, se pasa al zoom digital
+        var applied=false;
+        try{var s=t.getSettings&&t.getSettings();if(!err&&s&&typeof s.zoom==='number'&&last!=null)applied=Math.abs(s.zoom-last)<=Math.max(0.3,(caps.max-caps.min)*0.06);}catch(e){}
+        if(!applied&&last!=null&&last>1.05){
+          _BC.zoomHwFail=true;_BC.zoom=1;
+          var b=_BC.burn;
+          if(b&&b.on&&b.mode==='canvas'){toast('La cámara no aplicó el zoom: se usa zoom digital.','info');bcZoomSet(Math.max(1,last));}
+          else toast('Esta cámara no aplicó el zoom. Activa "gráficos dentro del video" para usar zoom digital.','info');
+        }
       })();
     }
     bcZoomBadge(z.toFixed(1)+'\u00D7');
@@ -11905,8 +11971,8 @@ function bcZoomSet(z){
 }
 // Zoom digital: la vista previa de la pantalla (video suelto) se acerca igual; con el lienzo ya sale recortado desde bcCmpDraw
 function bcZoomPreview(){
-  var dz=_BC.dz||1,b=_BC.burn,onCanvas=!!(b&&b.on&&b.mode==='canvas');
-  ['bcf-v','bcs-v'].forEach(function(id){var v=document.getElementById(id);if(v)v.style.transform=(dz>1&&!onCanvas)?'scale('+dz+')':'';});
+  var dz=_BC.dz||1;
+  ['bcf-v','bcs-v'].forEach(function(id){var v=document.getElementById(id);if(v){v.style.transform=dz>1?'scale('+dz+')':'';v.style.transformOrigin='center center';if(v.parentNode)v.parentNode.style.overflow='hidden';}});
 }
 function bcZoomReset(){var caps=bcZoomCaps();bcZoomSet(caps?Math.max(caps.min,Math.min(caps.max,1)):1);}
 function bcZoomGestures(el){
