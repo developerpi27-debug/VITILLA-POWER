@@ -255,6 +255,14 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .lsi-mx{position:absolute;bottom:-10px;left:-10px;width:22px;height:22px;border-radius:50%;border:none;background:#3b82f6;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi-mx.on{background:#f59e0b;color:#000}
 .bcs-locked .lsi-rs,.bcs-locked .lsi-zm,.bcs-locked .lsi-bg,.bcs-locked .lsi-mx,.bcs-locked .lsi-x{display:none!important}
 .bcs-locked .lsi-bd{cursor:default}
+/* barra de adelantar/retroceder de los videos puestos en la transmision (solo en tu Pantalla) */
+.lsi-sk{position:absolute;left:3%;right:3%;bottom:4px;z-index:4;display:none;align-items:center;gap:4px;background:rgba(0,0,0,.68);border-radius:12px;padding:2px 6px;touch-action:none;color:#fff;font-size:10px}
+.lsi-sk button{background:none;border:none;color:#fff;font-size:15px;line-height:1;padding:0 3px;cursor:pointer}
+.lsi-sk input{flex:1;min-width:30px;height:14px}
+.lsi-sk span{min-width:62px;text-align:right;white-space:nowrap}
+/* widgets capturados (YouTube/Vimeo/web que salen dentro del video): sus controles quedan FUERA del recuadro para no salir en la captura */
+.lsi.cap .lsi-zm{display:none!important}
+.lsi.cap .lsi-x{top:-24px;right:-24px}.lsi.cap .lsi-bg{top:-24px;left:-24px}.lsi.cap .lsi-mx{bottom:-24px;left:-24px}.lsi.cap .lsi-rs{right:-24px;bottom:-24px}
 .bcf-btns button.fps-low,.bcl-bar button.fps-low,.btn.fps-low{background:#d97706!important;border-color:#d97706!important;color:#fff!important}
 .lsi-rs{position:absolute;right:-9px;bottom:-9px;width:20px;height:20px;border-radius:5px;background:var(--acc);cursor:nwse-resize;touch-action:none;z-index:2}
 .lsp{position:fixed;inset:0;z-index:8400;background:#000;display:flex;flex-direction:column}
@@ -8608,8 +8616,37 @@ function lsApplyItem(el,it,idx){
   el.setAttribute('data-zm',String(zm));
   var zv=el.querySelector('.lsi-zv');if(zv)zv.textContent=Math.round(zm*100)+'%';
   var xx=fr.firstChild;if(xx&&xx.classList&&xx.classList.contains('lsx'))lsxFit(xx,it,parseFloat(fr.style.width),parseFloat(fr.style.height));
+  if(xx&&xx.tagName==='IFRAME'&&it.page!=='img')lsReflow(el,xx,parseFloat(fr.style.width),parseFloat(fr.style.height));
+}
+// Los graficos (paginas) calculan el tamano de sus letras al cargar. Si la caja cambia mucho (maximizar y luego minimizar), la pagina se recarga con el tamano nuevo
+// para que las letras no se queden grandes y se encimen. Se espera 0.6 s desde el ultimo cambio (no recarga mientras se arrastra).
+function lsReflow(el,ifr,w,h){
+  if(!(w>0&&h>0))return;
+  if(el._rw==null){el._rw=w;el._rh=h;return;}
+  var big=Math.abs(w/el._rw-1)>0.3||Math.abs(h/el._rh-1)>0.3;
+  clearTimeout(el._rlT);
+  if(!big)return;
+  el._rlT=setTimeout(function(){
+    var u=ifr.getAttribute('data-src');
+    el._rw=w;el._rh=h;
+    if(u&&/^https?:/i.test(u)){try{ifr.src=u;}catch(e){}}
+  },600);
 }
 // Dibuja (o actualiza) los graficos dentro de un escenario 16:9. edit=true agrega asas para mover / cambiar tamano / quitar.
+// Barra para adelantar / retroceder el video directamente sobre el grafico, en tu Pantalla (aparece solo cuando el elemento es un video)
+function lsSkAttach(el,id,page){
+  var b=document.createElement('div');b.className='lsi-sk';
+  b.innerHTML='<button type="button" data-d="-10" title="Retroceder 10 s">&#9194;</button><input type="range" min="0" max="1000" value="0"><button type="button" data-d="10" title="Adelantar 10 s">&#9193;</button><span>0:00</span>';
+  ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){b.addEventListener(ev,function(e){e.stopPropagation();});});
+  Array.prototype.forEach.call(b.querySelectorAll('button'),function(x){x.addEventListener('click',function(){lsSkRel(id,page,parseInt(x.getAttribute('data-d'),10));});});
+  var r=b.querySelector('input');
+  r.addEventListener('pointerdown',function(){_skDrag=1;});r.addEventListener('pointerup',function(){_skDrag=0;});r.addEventListener('change',function(){_skDrag=0;});
+  r.addEventListener('input',function(){lsSkAbs(id,page,r.value/1000);});
+  el.appendChild(b);
+}
+function lsSkKey(id){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];return(it&&it.d)?it.d.k:null;}
+function lsSkRel(id,page,dt){if(page==='pl')plSeekRel(dt);else{var k=lsSkKey(id);if(k!=null)vfSeek(k,'d',dt);}}
+function lsSkAbs(id,page,f){if(page==='pl')plSeekAbs(f);else{var k=lsSkKey(id);if(k!=null)vfSeek(k,'f',f);}}
 function lsRenderItems(host,items,gid,edit){
   var have={};
   Array.prototype.slice.call(host.children).forEach(function(c){have[c.getAttribute('data-id')]=c;});
@@ -8625,6 +8662,7 @@ function lsRenderItems(host,items,gid,edit){
         +(edit?'<div class="lsi-bd"></div><button class="lsi-x" title="Quitar">&#10005;</button><button class="lsi-mx" title="Maximizar: cubrir toda la pantalla / volver a su tamaño">&#9974;</button><button class="lsi-bg" title="Fondo transparente / opaco">&#9680;</button><div class="lsi-zm"><button class="lsi-zo" title="Reducir el gráfico (mantén pulsado)">&#8722;</button><span class="lsi-zv" title="Doble clic: 100%">100%</span><button class="lsi-zi" title="Ampliar el gráfico (mantén pulsado)">+</button></div><div class="lsi-rs" title="Tamaño de la caja"></div>':'');
       host.appendChild(el);
       if(edit)lsBindEdit(el,it);
+      if(edit&&(it.page==='vf'||it.page==='pl'))lsSkAttach(el,it.id,it.page);
     }
     var ifr=el.firstChild.firstChild;
     if(isX){lsxUpdate(ifr,it);lsApplyItem(el,it,idx);return;}
@@ -8967,6 +9005,16 @@ setInterval(function(){
       var k=r.id.slice(5),v=vfVideoOf(k);if(!v)return;var d=v.duration||0;
       r.value=d?Math.round(1000*(v.currentTime||0)/d):0;var l=document.getElementById('vft-'+k);if(l)l.textContent=skFmt(v.currentTime)+' / '+skFmt(d);
     });
+    // barras sobre los videos de la Pantalla
+    Array.prototype.forEach.call(document.querySelectorAll('.lsi.lse > .lsi-sk'),function(b){
+      var el=b.parentNode,id=el.getAttribute('data-id'),it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
+      var v=null;
+      if(it.page==='pl'){var c2=_PLY.vis.cur;v=(c2&&c2.kind==='v')?c2.el:null;}else v=el.querySelector('video');
+      if(!v||!(v.duration>0)){b.style.display='none';return;}
+      b.style.display='flex';
+      b.querySelector('input').value=Math.round(1000*(v.currentTime||0)/v.duration);
+      b.querySelector('span').textContent=skFmt(v.currentTime)+' / '+skFmt(v.duration);
+    });
   }catch(e){}
 },500);
 function vfRefresh(){var b=document.getElementById('vf-body');if(b){var sc=b.scrollTop;b.innerHTML=vfBodyHtml();b.scrollTop=sc;}}
@@ -9293,6 +9341,7 @@ function wgDomFill(x,d){
   // en tu Pantalla suena en silencio (el microfono lo captaria). El espectador lo ve siempre y lo oye en cuanto activa el sonido del en vivo
   // (el navegador / WebView no deja arrancar con sonido sin un toque: antes el reproductor quedaba negro)
   var w=wgParse(d.u,stage||!snd);
+  try{var _ie=x.closest&&x.closest('.lsi');if(_ie&&stage&&w&&w.kind!=='vid'&&(wgNat()||wgPcSupported()))_ie.classList.add('cap');}catch(e){}   // sus controles se sacan del recuadro: no deben salir en la captura
   if(!w){x.innerHTML='<div class="pl-ph">&#128279; Widget<br><small>URL no válida</small></div>';return;}
   if(w.kind==='vid'){
     var v=document.createElement('video');v.setAttribute('playsinline','');v.autoplay=true;v.loop=true;v.muted=stage;v.src=w.src;v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
@@ -9360,7 +9409,7 @@ async function wgPcAttach(e){
 function wgPcPromptShow(){
   if(document.getElementById('wgpc-btn'))return;
   var b=document.createElement('button');b.id='wgpc-btn';b.type='button';
-  b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9997;background:#2563eb;color:#fff;border:0;border-radius:22px;padding:9px 18px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer';
+  b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:10001;background:#2563eb;color:#fff;border:0;border-radius:22px;padding:9px 18px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer';
   b.textContent='\uD83D\uDDA5\uFE0F Compartir esta pestaña para que los widgets salgan en YouTube';
   b.onclick=function(){
     wgPcEnsure().then(function(){
@@ -9376,6 +9425,27 @@ function wgPcPromptCheck(){
   var items=(_BC.burn&&_BC.burn.items)||{},any=Object.keys(items).some(function(k){return items[k]&&items[k].pc;});
   if(!any||(_BC.pcCap&&_BC.pcCap.active))wgPcPromptHide();
 }
+// Los botones del escenario (barra lateral / superior) que quedan ENCIMA de un widget capturado se ocultan mientras esten encima: si no, saldrian en el video
+function bcCapShield(){
+  var caps=document.querySelectorAll('.lsi.cap > .lsi-fr'),els=document.querySelectorAll('.bcl-bar button,.bcl-top > *');
+  if(!els.length)return;
+  var rects=Array.prototype.map.call(caps,function(c){return c.getBoundingClientRect();});
+  Array.prototype.forEach.call(els,function(el){
+    var r=el.getBoundingClientRect(),hit=rects.some(function(q){return r.right>q.left&&r.left<q.right&&r.bottom>q.top&&r.top<q.bottom&&q.width>8;});
+    el.style.visibility=hit?'hidden':'';
+  });
+}
+setInterval(bcCapShield,400);
+function wgPcWatch(){
+  try{
+    if(!_BC||!_BC.id){wgPcPromptHide();return;}
+    var has=(_BC.layout||[]).some(function(x){if(x.page!=='wg')return false;var w=wgParse((x.d||{}).u,false);return !!(w&&w.kind!=='vid');});
+    if(!has){wgPcPromptHide();return;}
+    if(wgPcSupported()){if(_BC.pcCap&&_BC.pcCap.active)wgPcPromptHide();else wgPcPromptShow();}
+    else if(!wgNat()&&!_BC.pcUnsupWarned){_BC.pcUnsupWarned=true;toast('Este navegador no permite capturar widgets para YouTube. En la PC usa Chrome o Edge actualizado.','info');}
+  }catch(e){}
+}
+setInterval(wgPcWatch,2000);
 function wgPcTick(e){
   if(e.ok||e.busy)return;
   var cap=_BC.pcCap;if(!cap||!cap.active){wgPcPromptShow();return;}
@@ -9870,7 +9940,7 @@ async function lsWhipPublish(url,stream,hPx){
   try{ // tope de bitrate del video: cuida la subida del celular
     var snd=pc.getSenders().filter(function(s){return s.track&&s.track.kind==='video';})[0];
     var p=snd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
-    p.encodings[0].maxBitrate=hPx>=1080?3500000:(hPx>=720?2500000:1200000);
+    p.encodings[0].maxBitrate=hPx>=1080?6000000:(hPx>=720?4000000:1800000);
     await snd.setParameters(p);
   }catch(e){}
   var res='';try{res=loc?new URL(loc,url).href:'';}catch(e){}
@@ -10624,10 +10694,9 @@ function bcEncApply(){
   try{
     var snd=bcVideoSender();if(!snd)return;
     var p=snd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
-    var f=bcFps(),h=(_BC.dims&&_BC.dims[1])||720,base=h>=1080?3500000:(h>=720?2500000:1200000);
+    var f=bcFps(),h=(_BC.dims&&_BC.dims[1])||720,base=h>=1080?6000000:(h>=720?4000000:1800000);   // topes mas altos: con buena subida el video sube de calidad (antes se quedaba en ~2.5 Mbps)
     if(f>30)base=Math.round(base*1.5);
-    var ad=_BC.adapt||0;   // 0 normal · 1 y 2 = la subida / el celular no daban abasto: menos resolucion y bitrate (ver bcAdapt)
-    p.encodings[0].maxBitrate=Math.round((_BC.eco?Math.min(base,1500000):base)/[1,1.6,3][ad]);
+    p.encodings[0].maxBitrate=_BC.eco?Math.min(base,2500000):base;   // el modo ahorro (solo si TU lo activas) limita el envio; antes de eso se usa todo el tope
     p.encodings[0].scaleResolutionDownBy=1;   // el tamano del video NO cambia nunca a mitad de transmision (YouTube lo muestra chiquito dentro de un recuadro negro)
     try{p.degradationPreference='maintain-resolution';}catch(x){}
     try{if(snd.track)snd.track.contentHint='detail';}catch(x){}
@@ -10739,7 +10808,7 @@ function bcHeatCheck(rep,outFps){
   var b=_BC.burn,lag=!!(b&&b.on&&b.mode==='canvas'&&b.dl&&b.dl>Math.max(33,bcFpsTick())*1.8);
   var press=_BC.pressure==='serious'||_BC.pressure==='critical';
   h.lagN=lag?((h.lagN||0)+1):0;
-  if(h.lagN>=3&&!_BC.eco&&!_BC.autoEcoDone){_BC.autoEcoDone=true;bcEcoSet(true,true);toast('El '+(bcIsPhone()?'celular':'equipo')+' no daba abasto y el video se entrecortaba: se activó el modo ahorro automáticamente (20 cuadros por segundo). Cuando se enfríe, toca FPS para volver a 30.','info');return;}
+  if(h.lagN>=3&&!_BC.eco&&!_BC.autoEcoDone){_BC.autoEcoDone=true;toast('Recomendación: el '+(bcIsPhone()?'celular':'equipo')+' va justo y el video puede entrecortarse. Si lo notas, activa el Modo ahorro (botón "Ahorro" o FPS). No se cambia nada solo.','info');}
   if(cpuLim||lag||press||encMs>28){h.n++;h.ok=0;}else{h.ok++;if(h.ok>=6)h.n=0;}   // 4 de las ultimas lecturas (cada 3 s) = al limite; 18 s tranquilo = se calmo
   var hot=h.n>=4||_BC.pressure==='critical';
   if(hot&&!h.hot){h.hot=true;bcHeatAlert();}
@@ -10827,20 +10896,15 @@ async function bcStats(){
 }
 // Adaptacion automatica: si la subida (o el celular) no da abasto, el envio se va apagando solo. En vez de dejarlo morir se baja la resolucion y el
 // bitrate por escalones (cada ~15 s de problema): 1080 -> ~720 -> ~540. Se queda en el escalon hasta que reconectes / empieces otra transmision.
+// Solo RECOMIENDA. Bajar los cuadros por segundo o el bitrate de forma automatica hacia que el envio cayera todavia mas (de ~2.5 Mbps a kbps), asi que ya no se hace solo.
 function bcAdapt(lim,fps,cs){
   if(cs!=='connected')return;
   var h=_BC.heat||(_BC.heat={n:0,ok:0,hot:false,last:0});
-  // Problema REAL = la red limita (qualityLimitationReason 'bandwidth') o el celular entrega menos del 60% de los cuadros pedidos.
-  // El bitrate bajo por si solo NO cuenta (una escena quieta/oscura baja el bitrate sin ningun problema).
   var bad=(lim==='bandwidth')||(fps>0&&fps<bcFps()*0.6);
   h.adN=bad?(h.adN||0)+1:Math.max(0,(h.adN||0)-1);
-  if(h.adN>=8&&(_BC.adapt||0)<2){
-    _BC.adapt=(_BC.adapt||0)+1;h.adN=0;
-    // IMPORTANTE: aqui NO se cambia la resolucion: el servidor reenvia el video a YouTube tal cual y un cambio de tamano a mitad de la transmision
-    // hace que YouTube lo muestre chiquito dentro de un recuadro negro. Solo se baja la carga con menos cuadros por segundo y menos bitrate.
-    if(_BC.adapt===1&&!_BC.eco){try{bcEcoSet(true,true);}catch(x){}}
-    bcEncApply();
-    toast((lim==='bandwidth'?'La red no daba abasto':'El '+(bcIsPhone()?'celular':'equipo')+' entregaba pocos cuadros')+': se bajaron los cuadros por segundo y el bitrate (el tamaño del video no cambia) para que no se corte.','info');
+  if(h.adN>=8&&Date.now()-(h.advT||0)>300000){
+    h.advT=Date.now();h.adN=0;
+    toast((lim==='bandwidth'?'Recomendación: la red está limitando el envío. ':'Recomendación: el '+(bcIsPhone()?'celular':'equipo')+' está entregando pocos cuadros. ')+'Si el video se entrecorta, puedes activar el Modo ahorro o bajar la calidad. No se cambia nada solo.','info');
   }
 }
 function bcStatus(t){var e=document.getElementById('bcf-st');if(e){e.textContent=t;e.className=t==='EN VIVO'?'':'bcf-warn';}}
@@ -12189,7 +12253,7 @@ function lsBindEdit(el,it0){
   mxb.addEventListener('pointerdown',function(e){e.stopPropagation();});
   mxb.addEventListener('click',function(e){
     e.stopPropagation();if(_BC.lock)return;var it=item();if(!it)return;
-    if(it._pm){var p=it._pm;it.x=p.x;it.y=p.y;it.w=p.w;it.h=p.h;it.z=p.z;if(p.lw!=null){it.lw=p.lw;it.lh=p.lh;}delete it._pm;}
+    if(it._pm){var p=it._pm;it.x=p.x;it.y=p.y;it.w=p.w;it.h=p.h;it.z=p.z;if(p.lw!=null){it.lw=p.lw;it.lh=p.lh;}else{delete it.lw;delete it.lh;}delete it._pm;}
     else{
       it._pm={x:it.x,y:it.y,w:it.w,h:lsItemH(it),z:it.z,lw:it.lw,lh:it.lh};
       var top=0;(_BC.layout||[]).forEach(function(o){if(o.z>top)top=o.z;});
