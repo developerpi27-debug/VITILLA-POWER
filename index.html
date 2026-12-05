@@ -9356,9 +9356,30 @@ async function wgPcAttach(e){
     if(!_BC.pcWarned){_BC.pcWarned=true;toast('No se pudo capturar el widget: '+((x&&x.message)||'error')+'. Tiene que estar visible en tu Pantalla de transmisión.','error');}
   }
 }
+// Chrome solo deja pedir la captura de la pestana con un clic del usuario. Si hay widgets en pantalla y aun no se comparte, aparece este boton fijo.
+function wgPcPromptShow(){
+  if(document.getElementById('wgpc-btn'))return;
+  var b=document.createElement('button');b.id='wgpc-btn';b.type='button';
+  b.style.cssText='position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9997;background:#2563eb;color:#fff;border:0;border-radius:22px;padding:9px 18px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer';
+  b.textContent='\uD83D\uDDA5\uFE0F Compartir esta pestaña para que los widgets salgan en YouTube';
+  b.onclick=function(){
+    wgPcEnsure().then(function(){
+      wgPcPromptHide();
+      if(!(_BC.burn&&_BC.burn.on)&&bcBurnSupported()){try{bcBurnStart();}catch(e){}}
+      toast('Listo: los widgets ya salen dentro del video (sin su audio). Déjalos visibles en tu Pantalla.','success');
+    }).catch(function(){toast('No se compartió la pestaña. Elige "Esta pestaña" en la ventana del navegador.','error');});
+  };
+  document.body.appendChild(b);
+}
+function wgPcPromptHide(){var b=document.getElementById('wgpc-btn');if(b)b.remove();}
+function wgPcPromptCheck(){
+  var items=(_BC.burn&&_BC.burn.items)||{},any=Object.keys(items).some(function(k){return items[k]&&items[k].pc;});
+  if(!any||(_BC.pcCap&&_BC.pcCap.active))wgPcPromptHide();
+}
 function wgPcTick(e){
   if(e.ok||e.busy)return;
-  var cap=_BC.pcCap;if(!cap||!cap.active)return;
+  var cap=_BC.pcCap;if(!cap||!cap.active){wgPcPromptShow();return;}
+  wgPcPromptHide();
   e.busy=true;wgPcAttach(e).then(function(){e.busy=false;},function(){e.busy=false;});
 }
 function bcWgEntry(u,id){
@@ -10194,6 +10215,7 @@ function bcCmpDrop(e){
   if(e.wv){try{e.wv.pause();e.wv.removeAttribute('src');e.wv.remove();}catch(x){}}
   if(e.tm){try{clearInterval(e.tm);e.tm=0;if(window.AndroidWidget&&!e.pc)AndroidWidget.release(e.key);}catch(x){}}
   if(e.pcTrack){try{e.pcTrack.stop();}catch(x){}e.pcTrack=null;}
+  if(e.pc)setTimeout(wgPcPromptCheck,60);
   try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}
   if(e.fr){try{bcCmpTell(e,'stop');}catch(x){}try{e.fr.onload=null;e.fr.src='about:blank';e.fr.remove();}catch(x){}}
 }
@@ -10321,7 +10343,7 @@ function bcCmpStatus(){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return[];
   var cat=lsCatalog(),now=Date.now();
   return(_BC.layout||[]).map(function(it){
-    if(it.page==='wg'){var we=b.items[it.id],ww=wgParse((it.d||{}).u,false);return{label:'Widget: '+((it.d||{}).n||'web'),st:'ok',tx:(ww&&ww.kind==='vid')?(we&&we.ok?'dentro del video':(we&&we.err?'sin permiso: solo en la app':'cargando')):'solo en la app'};}
+    if(it.page==='wg'){var we=b.items[it.id],ww=wgParse((it.d||{}).u,false);return{label:'Widget: '+((it.d||{}).n||'web'),st:'ok',tx:(ww&&ww.kind==='vid')?(we&&we.ok?'dentro del video':(we&&we.err?'sin permiso: solo en la app':'cargando')):((we&&(we.pc||we.nat))?(we.ok?'dentro del video':(we.pc&&!(_BC.pcCap&&_BC.pcCap.active)?'falta compartir la pestaña (toca el botón azul)':'conectando…')):'solo en la app')};}
     if(it.page==='cm')return{label:'Cámara en cuadro: '+((it.d||{}).n||'cámara'),st:'ok',tx:'dentro del video'};
     if(it.page==='vf'){var ve=b.items[it.id];return{label:'Video: '+((it.d||{}).n||'video'),st:(ve&&ve.err)?'err':'ok',tx:(ve&&ve.err)?'no se pudo abrir (¿se borró del dispositivo?)':'dentro del video'};}
     if(it.page==='mq'||it.page==='sc'||it.page==='pl')return{label:it.page==='mq'?'Marquee':(it.page==='sc'?'Plantilla de red social':'Playlist'),st:'ok',tx:'lista'};
@@ -10711,7 +10733,9 @@ function bcHeatCheck(rep,outFps){
   });
   // Si el celular entrega casi todos los cuadros pedidos, el aviso del codificador ("cpu") y el tiempo por cuadro son falsas alarmas
   // (en equipos con codificador por hardware el tiempo por cuadro incluye latencia normal y no es carga del procesador).
-  if(outFps&&outFps>=bcFps()*0.85){cpuLim=false;encMs=0;}
+  if(!outFps||outFps>=bcFps()*0.85){cpuLim=false;encMs=0;}   // sin medicion todavia, o entregando casi todos los cuadros: falsa alarma
+  // Los primeros 45 s (el codificador arranca, llegan las primeras imagenes de los graficos) NO cuentan: ahi las lecturas suben aunque todo este bien
+  if(Date.now()-(_BC.t0||0)<45000){h.n=0;h.lagN=0;h.ok=0;return;}
   var b=_BC.burn,lag=!!(b&&b.on&&b.mode==='canvas'&&b.dl&&b.dl>Math.max(33,bcFpsTick())*1.8);
   var press=_BC.pressure==='serious'||_BC.pressure==='critical';
   h.lagN=lag?((h.lagN||0)+1):0;
@@ -10851,6 +10875,7 @@ function bcPing(){
 function bcStopLocal(msg){
   var b=_BC;_BC={};
   try{if(b.pcCap)b.pcCap.getTracks().forEach(function(t){t.stop();});}catch(e){}
+  try{wgPcPromptHide();}catch(e){}
   try{if(window.AndroidWidget&&AndroidWidget.keepAwake)AndroidWidget.keepAwake(false);}catch(e){}
   try{bcBurnCleanup(b.burn);}catch(e){}
   try{camCleanup(b);}catch(e){}
