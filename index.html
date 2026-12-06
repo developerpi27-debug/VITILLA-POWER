@@ -202,7 +202,12 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .bcl-top,.bcl-bar{display:none}
 .bcs-hud{position:absolute;left:6px;top:6px;z-index:50;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.62);color:#fff;border-radius:12px;padding:3px 10px;font-size:12px;pointer-events:none;white-space:nowrap;max-width:96%}
 .bcs-hud .d{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:bcfp 1.2s infinite;flex:none}.bcs-hud.warn .d{background:#f59e0b;animation:none}.bcs-hud.warn b{color:#fbbf24}.bcs-hud small{opacity:.85;font-size:11px}
-.bcs.bcs-live .bcs-hud{top:auto;bottom:8px;left:50%;transform:translateX(-50%)}
+.bcs.bcs-live .bcs-hud{display:none}   /* maximizado ya tiene su indicador arriba (bcl-st): ahi se agregan los fps y la calidad */
+.lsi.lse[data-id^="ch-"]{visibility:hidden;pointer-events:none}   /* en tu Pantalla el chat se maneja con su ventana */
+.lsx.ch{display:flex;flex-direction:column;background:rgba(10,14,24,.84);color:#fff;border-radius:calc(var(--u)*2.5);font-size:calc(var(--u)*5);line-height:1.3}
+.lsx.ch .chh{padding:calc(var(--u)*1.6) calc(var(--u)*3);background:rgba(255,255,255,.14);font-weight:800;font-size:calc(var(--u)*4.6);letter-spacing:.04em;flex:none}
+.lsx.ch .chl{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:calc(var(--u)*2) calc(var(--u)*3)}
+.lsx.ch .chm{margin-top:calc(var(--u)*1);word-break:break-word}
 .bcl-bar .pcx{display:none}html.bcs-pcmax .bcl-bar .pcx{display:block}
 .bcl-top{position:fixed;top:6px;left:92px;right:10px;z-index:55;align-items:center;gap:8px;color:#fff;font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000}
 .bcl-top .bcl-stats{display:flex;gap:10px;margin-left:auto;background:rgba(0,0,0,.5);border-radius:12px;padding:3px 10px}
@@ -8658,7 +8663,7 @@ function lsRenderItems(host,items,gid,edit){
   var keep={};
   items.forEach(function(it,idx){
     keep[it.id]=1;
-    var isX=(it.page==='mq'||it.page==='sc'||it.page==='pl'||it.page==='wg'||it.page==='vf'||it.page==='cm');
+    var isX=(it.page==='mq'||it.page==='sc'||it.page==='pl'||it.page==='wg'||it.page==='vf'||it.page==='cm'||it.page==='ch');
     var el=have[it.id];
     var src=(it.page==='img'||isX)?'':lsItemUrl(it,gid);
     if(!el){
@@ -8745,6 +8750,7 @@ function bcMemKey(it){
   if(it.page==='wg')return'wg:'+String((it.d&&it.d.u)||'').toLowerCase().slice(0,120);
   if(it.page==='vf')return'vf:'+String((it.d&&it.d.k)||'');
   if(it.page==='cm')return'cm:'+String((it.d&&it.d.c)||'');
+  if(it.page==='ch')return'';   // el chat sigue a su ventana, no a una posicion recordada
   return String(it.id||'');
 }
 function bcMemLoad(){try{var o=JSON.parse(bcLsGet('vp_bc_mem')||'{}');return(o&&typeof o==='object')?o:{};}catch(e){return{};}}
@@ -8769,7 +8775,7 @@ function bcMemApply(it){
     if(n(r.w)&&n(r.h)&&r.w>=6&&r.h>=5){it.w=Math.min(100,r.w);it.h=Math.min(100,r.h);if(it.lw!=null){it.lw=Math.round(it.w/100*LS_REF_W);it.lh=Math.round(it.h/100*LS_REF_H);}}
     if(n(r.x)&&n(r.y)){it.x=Math.max(0,Math.min(100-it.w,r.x));it.y=Math.max(0,Math.min(100-lsItemH(it),r.y));}
     if(n(r.zm)&&r.zm>0)it.zm=r.zm;
-    if(r.tr!=null&&(it.page!=='mq'&&it.page!=='sc'&&it.page!=='pl'&&it.page!=='wg'&&it.page!=='vf'&&it.page!=='cm'&&it.page!=='img')){it.q=it.q||{};it.q.transp=String(r.tr);}
+    if(r.tr!=null&&(it.page!=='mq'&&it.page!=='sc'&&it.page!=='pl'&&it.page!=='wg'&&it.page!=='vf'&&it.page!=='cm'&&it.page!=='ch'&&it.page!=='img')){it.q=it.q||{};it.q.transp=String(r.tr);}
   }catch(e){}
   return it;
 }
@@ -8862,6 +8868,8 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
     var wv=e.wv;if(!e.ok||!wv||wv.readyState<2||!wv.videoWidth)return;
     var kw=Math.min(w/wv.videoWidth,h/wv.videoHeight),w2=wv.videoWidth*kw,h2=wv.videoHeight*kw;
     ctx.drawImage(wv,x+(w-w2)/2,y+(h-h2)/2,w2,h2);
+  }else if(e.kind==='ch'){
+    bcChDraw(ctx,d,x,y,w,h);
   }else if(e.kind==='pl'){
     var cur=_PLY.vis.cur;if(!cur)return;
     var src=cur.kind==='v'?cur.el:cur.img,sw=cur.kind==='v'?src.videoWidth:src.naturalWidth,sh=cur.kind==='v'?src.videoHeight:src.naturalHeight;
@@ -8877,6 +8885,7 @@ function lsxUpdate(x,it){
   if(it.page==='wg'){wgDomFill(x,d);return;}
   if(it.page==='vf'){vfDomFill(x,d);return;}
   if(it.page==='cm'){cmDomFill(x,d);return;}
+  if(it.page==='ch'){chDomFill(x,d);return;}
   if(x._sig===sig)return;x._sig=sig;
   if(it.page==='mq'){
     x.className='lsx mq';x.style.background=bcXRgba(d.bg,d.ba==null?0.7:d.ba);x.style.color=bcXHex(d.c,'#ffffff');
@@ -10050,6 +10059,26 @@ async function plRemove(id){
 }
 function plJump(kind,id){if(kind==='a'){var i=_PLY.aud.ids.indexOf(id);if(i>=0)plAudSet(i,true);}else{var j=_PLY.vis.ids.indexOf(id);if(j>=0){_PLY.vis.playing=true;_PLY.open=true;if(!(_BC.layout||[]).some(function(x){return x.page==='pl';}))plPutItem(true);bcXNeedBurn();plVisSet(j);}}}
 
+// Con imagen casi quieta (graficos fijos, camara apagada o muy oscura) el codificador manda muy pocos bits (300-500 kbps); el control de congestion de Chrome nunca sube su
+// estimacion de ancho de banda, se queda en "red" (qualityLimitationReason=bandwidth), baja los cuadros (10 fps) y cada cambio (un gráfico nuevo, una jugada) sale lento y borroso.
+// Se le pide un bitrate MINIMO y uno INICIAL (parametros x-google-* del codec elegido en la respuesta de Cloudflare): el emisor rellena con padding y la estimacion se mantiene alta.
+// Si tu subida es muy lenta: localStorage.setItem('vp_bc_nopad','1') lo desactiva.
+function lsSdpBitrate(sdp,hPx){
+  try{
+    if(bcLsGet('vp_bc_nopad')==='1')return sdp;
+    var min=hPx>=1080?2500:(hPx>=720?1200:600),start=hPx>=1080?4000:(hPx>=720?2500:1200);
+    var L=String(sdp).split(/\r?\n/),vi=-1,j,end;
+    for(j=0;j<L.length;j++){if(/^m=video /.test(L[j])){vi=j;break;}}
+    if(vi<0)return sdp;
+    end=L.length;for(j=vi+1;j<L.length;j++){if(/^m=/.test(L[j])){end=j;break;}}
+    var pt=(L[vi].split(' ')[3]||''),ex='x-google-min-bitrate='+min+';x-google-start-bitrate='+start,fi=-1;
+    if(!pt)return sdp;
+    for(j=vi+1;j<end;j++){if(L[j].indexOf('a=fmtp:'+pt+' ')===0){fi=j;break;}}
+    if(fi>=0){if(L[fi].indexOf('x-google-min-bitrate')<0)L[fi]+=';'+ex;}
+    else{for(j=vi+1;j<end;j++){if(L[j].indexOf('a=rtpmap:'+pt+' ')===0){L.splice(j+1,0,'a=fmtp:'+pt+' '+ex);break;}}}
+    return L.join('\r\n');
+  }catch(e){return sdp;}
+}
 async function lsWhipPublish(url,stream,hPx){
   var pc=new RTCPeerConnection({iceServers:LS_ICE,bundlePolicy:'max-bundle'});
   stream.getTracks().forEach(function(t){
@@ -10068,7 +10097,7 @@ async function lsWhipPublish(url,stream,hPx){
   var r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/sdp'},body:pc.localDescription.sdp});
   if(!(r.status>=200&&r.status<300)){try{pc.close();}catch(e){}throw new Error('WHIP '+r.status);}
   var loc=r.headers.get('Location')||'';
-  await pc.setRemoteDescription({type:'answer',sdp:await r.text()});
+  await pc.setRemoteDescription({type:'answer',sdp:lsSdpBitrate(await r.text(),hPx)});
   try{ // tope de bitrate del video: cuida la subida del celular
     var snd=pc.getSenders().filter(function(s){return s.track&&s.track.kind==='video';})[0];
     var p=snd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
@@ -10271,6 +10300,7 @@ function bcYtStatsHtml(i){
   return'<b>&#128065; '+i.viewers+'</b> viendo ahora &nbsp;&middot;&nbsp; <b>&#128077; '+i.likes+'</b> likes &nbsp;&middot;&nbsp; <b>&#9654; '+i.views+'</b> vistas &nbsp;&middot;&nbsp; <b>&#128172; '+n+'</b> mensajes del chat';
 }
 function ytChatRender(){
+  try{bcChSync();}catch(e){}
   var box=document.getElementById('yt-chat');if(!box)return;
   var c=_BC.ytChat||{items:[]};
   if(c.note&&!c.items.length){box.innerHTML='<div style="color:var(--t3)">'+nfEsc(c.note)+'</div>';return;}
@@ -10445,7 +10475,7 @@ function bcCmpSync(){
     if(it.page==='wg'){var d0=it.d||{};if(!e||e.kind!=='wg'||e.u!==d0.u){if(e)bcCmpDrop(e);b.items[it.id]=bcWgEntry(d0.u,it.id);}return;}
     if(it.page==='cm'){var dc=it.d||{};if(!e||e.kind!=='cm'||e.c!==dc.c){if(e)bcCmpDrop(e);b.items[it.id]={kind:'cm',c:dc.c,reg:{},t0:performance.now()};}return;}
     if(it.page==='vf'){var dv=it.d||{};if(!e||e.kind!=='vf'||e.k!==dv.k){if(e)bcCmpDrop(e);b.items[it.id]=bcVfEntry(dv);}else bcVfApply(e,dv);return;}
-    if(it.page==='mq'||it.page==='sc'||it.page==='pl'){if(!e||e.kind!==it.page)b.items[it.id]={kind:it.page,t0:performance.now()};return;}   // se dibujan directo en el canvas (bcXDraw)
+    if(it.page==='mq'||it.page==='sc'||it.page==='pl'||it.page==='ch'){if(!e||e.kind!==it.page)b.items[it.id]={kind:it.page,t0:performance.now()};return;}   // se dibujan directo en el canvas (bcXDraw)
     if(it.page==='img'){   // imagen propia: se dibuja directo, sin pagina intermedia
       var src=String(it.src||'');
       if(!/^https?:\/\/[A-Za-z0-9.\-]+(:\d+)?\/img\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(src))return;
@@ -10525,7 +10555,7 @@ function bcCmpDraw(){
     (_BC.layout||[]).forEach(function(it){
       var e=b.items[it.id];if(!e)return;
       var x=it.x/100*cw,y=it.y/100*ch,w=it.w/100*cw,h=lsItemH(it)/100*ch;
-      if(e.kind==='mq'||e.kind==='sc'||e.kind==='pl'||e.kind==='wg'||e.kind==='vf'||e.kind==='cm'){bcXDraw(ctx,e,it,x,y,w,h,_t,cw);return;}
+      if(e.kind==='mq'||e.kind==='sc'||e.kind==='pl'||e.kind==='wg'||e.kind==='vf'||e.kind==='cm'||e.kind==='ch'){bcXDraw(ctx,e,it,x,y,w,h,_t,cw);return;}
       if(e.kind==='img'){
         if(e.ok&&e.img.naturalWidth>0){var k=Math.min(w/e.img.naturalWidth,h/e.img.naturalHeight),iw=e.img.naturalWidth*k,ih=e.img.naturalHeight*k;ctx.drawImage(e.img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}   // completa, sin deformarse (como en la Pantalla)
       }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);}
@@ -10547,6 +10577,7 @@ function bcCmpStatus(){
   var cat=lsCatalog(),now=Date.now();
   return(_BC.layout||[]).map(function(it){
     if(it.page==='wg'){var we=b.items[it.id],ww=wgParse((it.d||{}).u,false);return{label:'Widget: '+((it.d||{}).n||'web'),st:'ok',tx:(ww&&ww.kind==='vid')?(we&&we.ok?'dentro del video':(we&&we.err?'sin permiso: solo en la app':'cargando')):((we&&(we.pc||we.nat))?(we.ok?'dentro del video':(we.pc&&!(_BC.pcCap&&_BC.pcCap.active)?'falta compartir la pestaña (toca el botón azul)':'conectando…')):'solo en la app')};}
+    if(it.page==='ch')return{label:'Chat en vivo',st:'ok',tx:'dentro del video'};
     if(it.page==='cm')return{label:'Cámara en cuadro: '+((it.d||{}).n||'cámara'),st:'ok',tx:'dentro del video'};
     if(it.page==='vf'){var ve=b.items[it.id];return{label:'Video: '+((it.d||{}).n||'video'),st:(ve&&ve.err)?'err':'ok',tx:(ve&&ve.err)?'no se pudo abrir (¿se borró del dispositivo?)':'dentro del video'};}
     if(it.page==='mq'||it.page==='sc'||it.page==='pl')return{label:it.page==='mq'?'Marquee':(it.page==='sc'?'Plantilla de red social':'Playlist'),st:'ok',tx:'lista'};
@@ -11042,6 +11073,7 @@ function bcAdapt(lim,fps,cs){
   }
 }
 // Cuadro de estado sobre la Pantalla (minimizada y maximizada): EN VIVO + Mbps + cuadros por segundo + calidad + tiempo. Solo se ve en la ventana: no entra en el video.
+function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');return m.length?' · '+m.join(' · '):'';}
 function bcHudRefresh(){
   var h=document.getElementById('bcs-hud');if(!h)return;
   var st=document.getElementById('bcf-st'),t=st?String(st.textContent||'EN VIVO'):'EN VIVO',w=!!(st&&String(st.className||'').indexOf('bcf-warn')>=0),dg=_BC.diag||{},more=[],k=_BC.kbps;
@@ -12092,6 +12124,7 @@ function bcsStatsHtml(){
 }
 function bcsStatsRefresh(){['bcs-stats','bcl-stats'].forEach(function(id){var e=document.getElementById(id);if(e)e.innerHTML=bcsStatsHtml();});}
 function bcsChatRender(){
+  try{bcChSync();}catch(e){}
   var l=document.getElementById('bcs-chatl');if(!l)return;
   var c=_BC.ytChat||{items:[]},atBottom=l.scrollHeight-l.scrollTop-l.clientHeight<40;
   if(!_BC.yt||_BC.yt.state==='error'){l.innerHTML='<div class="bcc-n">Envía esta transmisión a YouTube (botón &#128250;) para ver su chat aquí.</div>';return;}
@@ -12117,19 +12150,90 @@ function bcsChatStart(){
   };
   tick();tmr=setInterval(tick,15000);
 }
-function bcsChatClose(){var c=document.getElementById('bcs-chat');if(c)c.remove();}
+// ═══════════════ CHAT COMO GRAFICO (lo ven los espectadores y YouTube) ═══════════════
+// La ventanita del chat (solo tuya) tiene el boton 👁: lo activa como grafico en la transmision (page 'ch', ultimos mensajes en it.d.m) en el MISMO lugar y tamano
+// de la ventana; al moverla o cambiarle el tamano el grafico la sigue. Dentro del video se dibuja en el canvas (bcChDraw) y para la app en HTML (chDomFill).
+function chDomFill(x,d){
+  var m=(d&&d.m)||[],sg=JSON.stringify(m);if(x._sig===sg&&x.className==='lsx ch')return;x._sig=sg;
+  x.className='lsx ch';
+  x.innerHTML='<div class="chh">CHAT EN VIVO</div><div class="chl">'+m.map(function(q){return'<div class="chm"><b style="color:'+(q.o===2?'#f5a623':(q.o===1?'#34d399':'#9fb3c8'))+'">'+nfEsc(q.a)+'</b>: '+nfEsc(q.t)+'</div>';}).join('')+'</div>';
+}
+function bcChDraw(ctx,d,x,y,w,h){
+  var m=((d&&d.m)||[]).slice(-12),fs=Math.max(10,Math.min(h*0.07,w*0.055)),pad=fs*0.6,hh=fs*1.9,lh=fs*1.3,maxW=w-pad*2;
+  ctx.save();bcRR(ctx,x,y,w,h,Math.min(h*0.04,12));ctx.clip();
+  ctx.fillStyle='rgba(10,14,24,.84)';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='rgba(255,255,255,.14)';ctx.fillRect(x,y,w,hh);
+  ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='800 '+(fs*0.95)+'px '+BCX_FONT;ctx.fillText('CHAT EN VIVO',x+pad,y+hh/2+1);
+  var yy=y+h-pad,top=y+hh+pad*0.4;
+  for(var i=m.length-1;i>=0;i--){
+    var a=String(m[i].a||''),t=String(m[i].t||''),col=m[i].o===2?'#f5a623':(m[i].o===1?'#34d399':'#9fb3c8');
+    ctx.font='700 '+fs+'px '+BCX_FONT;var aw=ctx.measureText(a+': ').width;
+    ctx.font='500 '+fs+'px '+BCX_FONT;
+    var ls=[],cur='';
+    t.split(/\s+/).forEach(function(wd){var tst=cur?cur+' '+wd:wd;if(cur&&ctx.measureText(tst).width>(ls.length?maxW:maxW-aw)){ls.push(cur);cur=wd;}else cur=tst;});
+    ls.push(cur);
+    var bh=ls.length*lh+fs*0.25;if(yy-bh<top)break;yy-=bh;
+    for(var k=0;k<ls.length;k++){
+      var ly=yy+lh*k+lh/2;
+      if(k===0){ctx.font='700 '+fs+'px '+BCX_FONT;ctx.fillStyle=col;ctx.fillText(a+': ',x+pad,ly);ctx.font='500 '+fs+'px '+BCX_FONT;ctx.fillStyle='#fff';ctx.fillText(ls[k],x+pad+aw,ly);}
+      else{ctx.font='500 '+fs+'px '+BCX_FONT;ctx.fillStyle='#fff';ctx.fillText(ls[k],x+pad,ly);}
+    }
+  }
+  ctx.restore();
+}
+function bcChItem(){return(_BC.layout||[]).filter(function(x){return x.page==='ch';})[0];}
+function bcChMsgs(){var c=_BC.ytChat||{items:[]};return c.items.slice(-10).map(function(m){return{a:String(m.author||'').slice(0,30),t:String(m.text||'').slice(0,140),o:m.owner?2:(m.mod?1:0)};});}
+function bcChSync(force){   // mensajes nuevos -> el grafico (solo se envia si cambiaron)
+  var it=bcChItem();if(!it)return;
+  var m=bcChMsgs(),sg=JSON.stringify(m);
+  if(!force&&_BC.chSg===sg)return;_BC.chSg=sg;
+  (it.d=it.d||{}).m=m;
+  try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+  bcCommitLayout();
+}
+function bcChGeo(){   // el grafico sigue a la ventana
+  var it=bcChItem(),c=document.getElementById('bcs-chat');if(!it||!c)return;
+  var r=function(v){return Math.round(parseFloat(v)*10)/10;};
+  it.x=r(c.style.left);it.y=r(c.style.top);it.w=Math.max(6,r(c.style.width));it.h=Math.max(5,r(c.style.height));
+  try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+  bcCommitLayout();
+}
+function bcChUi(){
+  var on=!!bcChItem(),b=document.getElementById('bcc-v'),t=document.getElementById('bcc-t');
+  if(b){b.style.opacity=on?'1':'.55';b.style.background=on?'#2563eb':'none';b.style.borderRadius='6px';b.title=on?'Se ve como gráfico para los espectadores (toca para ocultarlo)':'Mostrar este chat como gráfico a los espectadores';}
+  if(t)t.textContent=on?'Chat · lo ven los espectadores':'Chat · solo tú lo ves';
+}
+function bcsChatShare(){
+  var c=document.getElementById('bcs-chat');if(!c)return;
+  var it=bcChItem();
+  if(it){
+    _BC.layout=_BC.layout.filter(function(x){return x.id!==it.id;});
+    try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+    bcCommitLayout();toast('El chat ya no se ve para los espectadores.','info');
+  }else{
+    var id=bcXAdd('ch',{m:bcChMsgs()},{x:parseFloat(c.style.left)||2,y:parseFloat(c.style.top)||14,w:parseFloat(c.style.width)||36,h:parseFloat(c.style.height)||62});
+    if(id){bcChGeo();bcChSync(true);bcXNeedBurn();toast('El chat ahora se ve como gráfico para los espectadores y en YouTube. Mantén esta ventana abierta para que se actualice.','success');}
+  }
+  bcChUi();
+}
+function bcsChatClose(){
+  var c=document.getElementById('bcs-chat');if(c)c.remove();
+  var it=bcChItem();   // sin la ventana abierta el chat no se actualiza: el grafico se quita
+  if(it){_BC.layout=_BC.layout.filter(function(x){return x.id!==it.id;});try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}bcCommitLayout();}
+}
 function bcsChatToggle(){
   var st=document.getElementById('bcs-stage');if(!st)return;
   if(document.getElementById('bcs-chat')){bcsChatClose();return;}
   var pos={x:2,y:14,w:36,h:62};try{var p=JSON.parse(localStorage.getItem('vp_bcs_chat')||'null');if(p&&p.w>=15&&p.h>=15)pos=p;}catch(e){}
   var c=document.createElement('div');c.id='bcs-chat';c.className='bcc';
   c.style.cssText='left:'+pos.x+'%;top:'+pos.y+'%;width:'+pos.w+'%;height:'+pos.h+'%';
-  c.innerHTML='<div class="bcc-h" id="bcc-h"><span>&#128172; Chat · solo tú lo ves</span><button class="bcc-x" id="bcc-x" title="Cerrar">&#10005;</button></div><div class="bcc-l" id="bcs-chatl"></div><div class="bcc-rs" id="bcc-rs"></div>';
+  c.innerHTML='<div class="bcc-h" id="bcc-h"><span id="bcc-t">&#128172; Chat · solo tú lo ves</span><span style="display:flex;gap:4px"><button class="bcc-x" id="bcc-v" title="Mostrar este chat como gráfico a los espectadores">&#128065;</button><button class="bcc-x" id="bcc-x" title="Cerrar">&#10005;</button></span></div><div class="bcc-l" id="bcs-chatl"></div><div class="bcc-rs" id="bcc-rs"></div>';
   st.appendChild(c);
-  function save(){try{localStorage.setItem('vp_bcs_chat',JSON.stringify({x:parseFloat(c.style.left),y:parseFloat(c.style.top),w:parseFloat(c.style.width),h:parseFloat(c.style.height)}));}catch(e){}}
+  function save(){try{localStorage.setItem('vp_bcs_chat',JSON.stringify({x:parseFloat(c.style.left),y:parseFloat(c.style.top),w:parseFloat(c.style.width),h:parseFloat(c.style.height)}));}catch(e){}
+    try{bcChGeo();}catch(e){}}
   function bind(h,mode){
     h.addEventListener('pointerdown',function(e){
-      if(e.target.id==='bcc-x')return;
+      if(e.target.id==='bcc-x'||e.target.id==='bcc-v')return;
       e.preventDefault();e.stopPropagation();try{h.setPointerCapture(e.pointerId);}catch(x){}
       var r=st.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,x0=parseFloat(c.style.left),y0=parseFloat(c.style.top),w0=parseFloat(c.style.width),h0=parseFloat(c.style.height);
       function mv(ev){
@@ -12142,10 +12246,10 @@ function bcsChatToggle(){
     });
   }
   bind(document.getElementById('bcc-h'),'move');bind(document.getElementById('bcc-rs'),'size');
-  document.getElementById('bcc-x').onclick=bcsChatClose;
-  bcsChatRender();bcsChatStart();
+  document.getElementById('bcc-x').onclick=bcsChatClose;document.getElementById('bcc-v').onclick=bcsChatShare;
+  bcChUi();bcsChatRender();bcsChatStart();
 }
-function bcsClose(){var e=document.getElementById('bc-stage');if(e)e.remove();}
+function bcsClose(){var e=document.getElementById('bc-stage');if(e)e.remove();try{var it=bcChItem();if(it){_BC.layout=_BC.layout.filter(function(x){return x.id!==it.id;});bcCommitLayout();}}catch(x){}}
 // Paneles del modo camara: 'plays' (jugadas + acciones, desde la derecha) y 'gfx' (graficos e imagenes, desde abajo)
 function bcsPanel(which,open){
   var r=document.getElementById('bcs-right'),t=document.getElementById('bcs-tray');
@@ -12305,7 +12409,7 @@ function bcOpenStage(){
     var tm2=setInterval(function(){
       if(!document.getElementById('bc-stage')||!_BC.id){clearInterval(tm2);return;}
       var t=document.getElementById('bcl-tm');if(t)t.textContent=lsDur((Date.now()-_BC.t0)/1000);
-      var s0=document.getElementById('bcf-st'),d=document.getElementById('bcl-st');if(s0&&d){d.textContent=s0.textContent;}
+      var s0=document.getElementById('bcf-st'),d=document.getElementById('bcl-st');if(s0&&d){d.textContent=s0.textContent+bcHudMore();}
       try{bcHudRefresh();}catch(x){}
     },1000);
   }catch(e){}
