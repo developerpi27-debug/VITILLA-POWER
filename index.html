@@ -200,6 +200,7 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .bcc-m{margin-bottom:4px;word-break:break-word}.bcc-n{opacity:.7}
 .bcc-rs{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,rgba(255,255,255,.65) 50%)}
 .bcl-top,.bcl-bar{display:none}
+.bcl-bar .pcx{display:none}html.bcs-pcmax .bcl-bar .pcx{display:block}
 .bcl-top{position:fixed;top:6px;left:92px;right:10px;z-index:55;align-items:center;gap:8px;color:#fff;font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000}
 .bcl-top .bcl-stats{display:flex;gap:10px;margin-left:auto;background:rgba(0,0,0,.5);border-radius:12px;padding:3px 10px}
 .bcl-dot{width:9px;height:9px;border-radius:50%;background:#ef4444;animation:bcfp 1.2s infinite}
@@ -10521,6 +10522,7 @@ function bcCmpDraw(){
       }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);}
     });
     if(_BC.wm)bcWmDraw(ctx,cw,ch);   // marca de agua SIEMPRE al final: ningun grafico ni imagen la tapa
+    b.fl=(b.fl||0)+1;ctx.fillStyle='rgb('+((b.fl%6)*2)+','+((b.fl%6)*2)+','+((b.fl%6)*2)+')';ctx.fillRect(0,ch-2,2,2);   // 2x2 px casi negro que cambia en cada cuadro: con camara apagada o imagen quieta el codificador sigue mandando cuadros a ritmo constante
   }catch(err){}
 }
 function bcCmpCleanup(b){
@@ -10583,7 +10585,7 @@ async function bcCmpStart(){
     v.srcObject=new MediaStream([cur]);try{await v.play();}catch(e){}
     out=cv.captureStream(60);var t=out.getVideoTracks()[0];
     if(!t){fail('Este dispositivo no pudo crear el video con gráficos.');return;}
-    try{t.contentHint='detail';}catch(e){}   // 'detail' = mantener la RESOLUCION (si falta potencia baja los cuadros, no el tamano): un cambio de tamano a mitad de transmision deja el video de YouTube chiquito
+    try{t.contentHint='motion';}catch(e){}   // 'motion' (NO 'detail'): con 'detail' Chrome codifica como compartir pantalla y, si la imagen casi no cambia, baja los cuadros y el bitrate; YouTube se queda sin cuadros y se pone lento   // 'detail' = mantener la RESOLUCION (si falta potencia baja los cuadros, no el tamano): un cambio de tamano a mitad de transmision deja el video de YouTube chiquito
     var snd=bcVideoSender();if(!snd){fail('No hay envío de video activo.');return;}
     prev=snd.track;
     var b={on:true,mode:'canvas',host:host,video:v,cv:cv,ctx:ctx,out:out,track:t,items:{},cw:cw,ch:ch,fps:BCC_FPS,tainted:false};
@@ -10821,7 +10823,8 @@ function bcEncApply(){
     p.encodings[0].maxBitrate=_BC.eco?Math.min(base,2500000):base;   // el modo ahorro (solo si TU lo activas) limita el envio; antes de eso se usa todo el tope
     p.encodings[0].scaleResolutionDownBy=1;   // el tamano del video NO cambia nunca a mitad de transmision (YouTube lo muestra chiquito dentro de un recuadro negro)
     try{p.degradationPreference='maintain-resolution';}catch(x){}
-    try{if(snd.track)snd.track.contentHint='detail';}catch(x){}
+    try{if(snd.track)snd.track.contentHint='motion';}catch(x){}
+    try{p.encodings[0].priority='high';p.encodings[0].networkPriority='high';}catch(x){}
     p.encodings[0].maxFramerate=f;
     snd.setParameters(p).catch(function(){});
   }catch(e){}
@@ -12052,7 +12055,15 @@ function bcStageSync(){
 }
 // ═══ PANTALLA: estadisticas de YouTube, chat PRIVADO (solo lo ves tu) y MODO CAMARA del celular en horizontal ═══
 // El chat y los controles viven solo en esta ventana: nunca entran en _BC.layout, asi que NO se dibujan en el video ni los ven los espectadores.
-function bcLiveMode(){try{return bcIsMobile()&&window.matchMedia('(orientation:landscape) and (max-height:600px)').matches;}catch(e){return false;}}
+function bcLiveMode(){try{if(_BC.pcMax)return true;return bcIsMobile()&&window.matchMedia('(orientation:landscape) and (max-height:600px)').matches;}catch(e){return false;}}
+// PC: maximizar la Pantalla = el mismo modo del celular en horizontal (reproductor 16:9 a toda la ventana y botones flotantes a la izquierda). Esc o el boton \u26F6 la vuelven a su tamano.
+function bcPcMaxToggle(on){
+  if(on==null)on=!_BC.pcMax;_BC.pcMax=!!on;
+  document.documentElement.classList.toggle('bcs-pcmax',_BC.pcMax);
+  try{bcsLiveSync();}catch(e){}
+  setTimeout(function(){try{window.dispatchEvent(new Event('resize'));lsRescale(document.getElementById('bcs-items'));}catch(e){}},60);
+}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&_BC&&_BC.pcMax&&!document.getElementById('mo'))bcPcMaxToggle(false);});
 function bcEvCount(){var g=String(_BC.gameId);return(S.events||[]).filter(function(x){return String(x.gameId)===g;}).length;}
 function bcsStatsHtml(){
   var i=(_BC.yt&&_BC.yt.info)||null,n=(_BC.ytChat&&_BC.ytChat.n)||0;
@@ -12243,6 +12254,7 @@ function bcsLiveSync(){
 }
 function bcOpenStage(){
   if(!_BC.id)return;
+  _BC.pcMax=false;document.documentElement.classList.remove('bcs-pcmax');
   var old=document.getElementById('bc-stage');if(old)old.remove();
   var cat=lsCatalog();
   var withScore=bcCanScore();
@@ -12250,10 +12262,10 @@ function bcOpenStage(){
   // los botones de jugadas se copian de la pagina de Control de Juego: debe estar renderizada para este juego
   if(withScore&&(curP!=='gamecontrol'||String(S.game)!==String(_BC.gameId))){S.game=_BC.gameId;try{goNav('gamecontrol');}catch(e){}}
   var el=document.createElement('div');el.id='bc-stage';el.className='bcs';
-  el.innerHTML='<div class="bcs-top"><div><div style="font-weight:800;font-size:15px">&#129513; Pantalla de la transmisión</div><div style="font-size:11px;color:var(--t3)">Toca un gráfico para agregarlo o quitarlo. Arrástralo para moverlo y usa la esquina &#9698; para el tamaño de la caja y <b>− / +</b> (arriba del gráfico) para hacer el gráfico más grande o más pequeño dentro de ella. &#9680; cambia entre fondo transparente y opaco. Los espectadores lo ven al instante.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start"><button class="btn bs bsm" id="bcs-mic" onclick="bcToggleMic()">&#127908; Micrófono</button><button class="btn bs bsm" onclick="camOpenM()">&#128247; Cámaras</button><button class="btn bs bsm" onclick="bcFlip()">&#128260; Cámara</button><button class="btn bs bsm" id="bcs-camt" onclick="bcCamToggle()">&#128249; Cámara encendida</button><button class="btn bs bsm" onclick="bcsChatToggle()">&#128172; Chat</button><button class="btn bs bsm" id="bcs-lock" title="Bloquea los movimientos para que nada se mueva sin querer" onclick="bcLockToggle()">&#128275; Bloquear</button><button class="btn bs bsm" id="bcs-fps" onclick="bcFpsOpenM()">FPS</button><button class="btn bs bsm" onclick="bcHeatTips()">&#128161; Consejos</button>'+(bcCanRetarget()?'<button class="btn bs bsm" onclick="bcRetargetOpenM()" title="Apunta los gráficos de esta transmisión a otro juego o torneo sin cortar el en vivo">&#127919; Juego</button>':'')+'<button class="btn bp bsm" id="bcs-ok">Listo</button></div></div>'
+  el.innerHTML='<div class="bcs-top"><div><div style="font-weight:800;font-size:15px">&#129513; Pantalla de la transmisión</div><div style="font-size:11px;color:var(--t3)">Toca un gráfico para agregarlo o quitarlo. Arrástralo para moverlo y usa la esquina &#9698; para el tamaño de la caja y <b>− / +</b> (arriba del gráfico) para hacer el gráfico más grande o más pequeño dentro de ella. &#9680; cambia entre fondo transparente y opaco. Los espectadores lo ven al instante.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start">'+(bcIsMobile()?'':'<button class="btn bs bsm" title="Ver la Pantalla a tamaño completo, como en el celular en horizontal (Esc para volver)" onclick="bcPcMaxToggle(true)">&#9974; Maximizar</button>')+'<button class="btn bs bsm" id="bcs-mic" onclick="bcToggleMic()">&#127908; Micrófono</button><button class="btn bs bsm" onclick="camOpenM()">&#128247; Cámaras</button><button class="btn bs bsm" onclick="bcFlip()">&#128260; Cámara</button><button class="btn bs bsm" id="bcs-camt" onclick="bcCamToggle()">&#128249; Cámara encendida</button><button class="btn bs bsm" onclick="bcsChatToggle()">&#128172; Chat</button><button class="btn bs bsm" id="bcs-lock" title="Bloquea los movimientos para que nada se mueva sin querer" onclick="bcLockToggle()">&#128275; Bloquear</button><button class="btn bs bsm" id="bcs-fps" onclick="bcFpsOpenM()">FPS</button><button class="btn bs bsm" onclick="bcHeatTips()">&#128161; Consejos</button>'+(bcCanRetarget()?'<button class="btn bs bsm" onclick="bcRetargetOpenM()" title="Apunta los gráficos de esta transmisión a otro juego o torneo sin cortar el en vivo">&#127919; Juego</button>':'')+'<button class="btn bp bsm" id="bcs-ok">Listo</button></div></div>'
     +'<div class="bcs-stats" id="bcs-stats"></div>'
     +'<div class="bcl-top"><span class="bcl-dot"></span><b id="bcl-st">EN VIVO</b><span id="bcl-tm"></span><span class="bcl-stats" id="bcl-stats"></span></div>'
-    +'<div class="bcl-bar"><button id="bcl-mic" title="Micrófono" onclick="bcToggleMic()">&#127908;</button><button title="Cambiar cámara delantera / trasera" onclick="bcFlip()">&#128260;</button><button id="bcl-cam" title="Apagar / encender la cámara" onclick="bcCamToggle()">&#128249;</button><button title="Cámaras: enlazar y elegir la toma al aire" onclick="camOpenM()">&#128247;</button><button title="YouTube" onclick="bcYtPanel()">&#128250;</button><button title="Chat (solo tú lo ves)" onclick="bcsChatToggle()">&#128172;</button><button title="Gráficos e imágenes (desliza hacia arriba)" onclick="bcsPanel(\'gfx\')">&#129513;</button>'+(withScore?'<button title="Jugadas (desliza de derecha a izquierda)" onclick="bcsPanel(\'plays\')">&#9918;</button>':'')+'<button id="bcl-fps" title="Cuadros por segundo" style="font-size:11px;font-weight:800" onclick="bcFpsOpenM()">FPS</button><button title="Consejos: que el celular no se caliente" onclick="bcHeatTips()">&#128161;</button><button id="bcl-lock" title="Bloquear / desbloquear movimientos de los gráficos" onclick="bcLockToggle()">&#128275;</button>'+(bcIsAdmin()?'<button id="bcl-wm" title="Quitar / poner la marca de agua VBS POWER" style="'+(_BC.wm?'':'opacity:.45')+'" onclick="bcWmToggle()">&#127991;&#65039;</button>':'')+'<button id="bcl-heat" style="display:none" title="El celular va al límite: consejos" onclick="bcHeatTips()">&#128293;</button><button class="stop" title="Finalizar transmisión" onclick="bcEnd()">&#9209;</button><button title="Cerrar esta pantalla (la transmisión sigue)" onclick="bcsClose()">&#10005;</button></div>'
+    +'<div class="bcl-bar"><button class="pcx" title="Minimizar (Esc)" onclick="bcPcMaxToggle(false)">&#9974;</button><button id="bcl-mic" title="Micrófono" onclick="bcToggleMic()">&#127908;</button><button title="Cambiar cámara delantera / trasera" onclick="bcFlip()">&#128260;</button><button id="bcl-cam" title="Apagar / encender la cámara" onclick="bcCamToggle()">&#128249;</button><button title="Cámaras: enlazar y elegir la toma al aire" onclick="camOpenM()">&#128247;</button><button title="YouTube" onclick="bcYtPanel()">&#128250;</button><button title="Chat (solo tú lo ves)" onclick="bcsChatToggle()">&#128172;</button><button title="Gráficos e imágenes (desliza hacia arriba)" onclick="bcsPanel(\'gfx\')">&#129513;</button>'+(withScore?'<button title="Jugadas (desliza de derecha a izquierda)" onclick="bcsPanel(\'plays\')">&#9918;</button>':'')+'<button id="bcl-fps" title="Cuadros por segundo" style="font-size:11px;font-weight:800" onclick="bcFpsOpenM()">FPS</button><button title="Consejos: que el celular no se caliente" onclick="bcHeatTips()">&#128161;</button><button id="bcl-lock" title="Bloquear / desbloquear movimientos de los gráficos" onclick="bcLockToggle()">&#128275;</button>'+(bcIsAdmin()?'<button id="bcl-wm" title="Quitar / poner la marca de agua VBS POWER" style="'+(_BC.wm?'':'opacity:.45')+'" onclick="bcWmToggle()">&#127991;&#65039;</button>':'')+'<button id="bcl-heat" style="display:none" title="El celular va al límite: consejos" onclick="bcHeatTips()">&#128293;</button><button class="stop" title="Finalizar transmisión" onclick="bcEnd()">&#9209;</button><button title="Cerrar esta pantalla (la transmisión sigue)" onclick="bcsClose()">&#10005;</button></div>'
     +'<div class="bcs-main'+(withScore?' bcs-sc':'')+'">'
     +(withScore?'<div class="bcs-side bcs-left" id="bcs-left"></div>':'')
     +'<div class="bcs-center">'+(withScore?'<div class="bxs" id="bcs-bx"></div>':'')
