@@ -9037,7 +9037,7 @@ setInterval(function(){
     Array.prototype.forEach.call(document.querySelectorAll('.lsi.lse > .lsi-sk'),function(b){
       var el=b.parentNode,id=el.getAttribute('data-id'),it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
       var v=null;
-      if(it.page==='pl'){var c2=_PLY.vis.cur;v=(c2&&c2.kind==='v')?c2.el:null;}else v=el.querySelector('video');
+      if(it.page==='pl'){var c2=_PLY.vis.cur;v=(c2&&c2.kind==='v')?c2.el:null;}else v=el.querySelector('video')||vfVideoOf((it.d||{}).k);
       if(!v||!(v.duration>0)){b.style.display='none';return;}
       b.style.display='flex';
       if(it.page==='vf'){var dd=it.d||{};Array.prototype.forEach.call(b.querySelectorAll('[data-c]'),function(bt){var c=bt.getAttribute('data-c');if(c==='pa')bt.innerHTML=dd.pa?'&#9654;&#65039;':'&#9208;&#65039;';else if(c==='mu')bt.innerHTML=dd.mu?'&#128263;':'&#128266;';else bt.style.opacity=dd.lp?'1':'.4';});}
@@ -9097,7 +9097,11 @@ async function vfDelete(k){
 }
 // Tu Pantalla (y la app de quien lo tenga): el video suena en silencio; el sonido va por el mezclador del compositor
 function vfDomFill(x,d){
-  var f=_PLY.files[d.k],stage=!!(x.closest&&x.closest('.lse')),key='vf'+(d.k||'')+(f?'1':'0')+(d.rs||0);
+  var f=_PLY.files[d.k],stage=!!(x.closest&&x.closest('.lse'));
+  // Con la transmision armada en canvas el video YA se reproduce (y decodifica) en la copia oculta del compositor: la Pantalla solo lo copia a un canvas.
+  // Antes cada video se decodificaba DOS veces (uno oculto + uno a la vista), y eso, mas el codificador, dejaba a la PC sin aire (SIN ENVIO).
+  var it0=stage&&x.closest&&x.closest('.lsi'),iid=it0&&it0.getAttribute('data-id'),bb=_BC.burn,mir=!!(f&&iid&&bb&&bb.on&&bb.mode==='canvas');
+  var key='vf'+(d.k||'')+(f?'1':'0')+(d.rs||0)+(mir?'m':'');
   if(x._sig===key){
     var v0=x.querySelector('video');   // pausa / bucle se aplican al mismo video (antes se recreaba y volvia al segundo 0)
     if(v0){v0.loop=!!d.lp;if(d.pa){if(!v0.paused)v0.pause();}else if(v0.paused){var p0=v0.play();if(p0&&p0.catch)p0.catch(function(){});}}
@@ -9105,6 +9109,19 @@ function vfDomFill(x,d){
   }x._sig=key;x._skn=(d.sk&&d.sk.n)||0;
   x.className='lsx wg';x.innerHTML='';
   if(!f){x.innerHTML=stage?'<div class="pl-ph">&#127916; Video<br><small>No está en este dispositivo</small></div>':'';return;}
+  if(mir){
+    var cnv=document.createElement('canvas');cnv.width=480;cnv.height=270;cnv.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
+    x.appendChild(cnv);var cc=cnv.getContext('2d');
+    (function paint(){
+      if(!cnv.isConnected||x._sig!==key)return;
+      var b2=_BC.burn;
+      if(!b2||!b2.on||b2.mode!=='canvas'){x._sig='';try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}return;}   // se apago el compositor: se vuelve al video normal
+      var en=b2.items&&b2.items[iid],wv=en&&en.wv;
+      if(wv&&wv.readyState>=2&&wv.videoWidth>0){var hh=Math.round(480*wv.videoHeight/wv.videoWidth);if(hh>0&&cnv.height!==hh)cnv.height=hh;try{cc.drawImage(wv,0,0,cnv.width,cnv.height);}catch(e){}}
+      setTimeout(paint,66);
+    })();
+    return;
+  }
   var v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.loop=!!d.lp;v.src=plUrl(d.k);v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
   x.appendChild(v);if(!d.pa){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}
 }
