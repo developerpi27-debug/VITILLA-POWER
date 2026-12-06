@@ -200,6 +200,9 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .bcc-m{margin-bottom:4px;word-break:break-word}.bcc-n{opacity:.7}
 .bcc-rs{position:absolute;right:0;bottom:0;width:24px;height:24px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,rgba(255,255,255,.65) 50%)}
 .bcl-top,.bcl-bar{display:none}
+.bcs-hud{position:absolute;left:6px;top:6px;z-index:50;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.62);color:#fff;border-radius:12px;padding:3px 10px;font-size:12px;pointer-events:none;white-space:nowrap;max-width:96%}
+.bcs-hud .d{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:bcfp 1.2s infinite;flex:none}.bcs-hud.warn .d{background:#f59e0b;animation:none}.bcs-hud.warn b{color:#fbbf24}.bcs-hud small{opacity:.85;font-size:11px}
+.bcs.bcs-live .bcs-hud{top:auto;bottom:8px;left:50%;transform:translateX(-50%)}
 .bcl-bar .pcx{display:none}html.bcs-pcmax .bcl-bar .pcx{display:block}
 .bcl-top{position:fixed;top:6px;left:92px;right:10px;z-index:55;align-items:center;gap:8px;color:#fff;font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000}
 .bcl-top .bcl-stats{display:flex;gap:10px;margin-left:auto;background:rgba(0,0,0,.5);border-radius:12px;padding:3px 10px}
@@ -9444,7 +9447,7 @@ function wgPcDiag(){
 }
 async function wgPcEnsure(){
   if(_BC.pcCap&&_BC.pcCap.active)return _BC.pcCap;
-  var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:30}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
+  var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:30},width:{max:1920},height:{max:1080}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
   var tr=st.getVideoTracks()[0],ds='';try{ds=(tr.getSettings()||{}).displaySurface||'';}catch(e){}
   if(ds&&ds!=='browser'){st.getTracks().forEach(function(t){t.stop();});throw new Error('Debes elegir "Esta pestaña".');}
   tr.onended=function(){_BC.pcCap=null;_BC.pcFull=null;};
@@ -9557,7 +9560,13 @@ function wgPcWatch(){
   try{
     if(!_BC||!_BC.id){wgPcPromptHide();return;}
     var has=(_BC.layout||[]).some(function(x){if(x.page!=='wg')return false;var w=wgParse((x.d||{}).u,false);return !!(w&&w.kind!=='vid');});
-    if(!has){wgPcPromptHide();return;}
+    if(!has){
+      wgPcPromptHide();
+      // sin widgets la captura de la pestana solo gasta CPU: se libera tras 60 s
+      if(_BC.pcCap&&_BC.pcCap.active){if(!_BC.pcIdle)_BC.pcIdle=Date.now();else if(Date.now()-_BC.pcIdle>60000){try{_BC.pcCap.getTracks().forEach(function(t){t.stop();});}catch(e){}_BC.pcCap=null;_BC.pcFull=null;_BC.pcIdle=0;}}
+      return;
+    }
+    _BC.pcIdle=0;
     if(wgPcSupported()){if(_BC.pcCap&&_BC.pcCap.active)wgPcPromptHide();else wgPcPromptShow();}
     else if(!wgNat()&&!_BC.pcUnsupWarned){_BC.pcUnsupWarned=true;toast('Este navegador no permite capturar widgets para YouTube. En la PC usa Chrome o Edge actualizado. ('+wgPcDiag()+')','info');}
   }catch(e){}
@@ -11032,6 +11041,16 @@ function bcAdapt(lim,fps,cs){
     toast((lim==='bandwidth'?'Recomendación: la red está limitando el envío. ':'Recomendación: el '+(bcIsPhone()?'celular':'equipo')+' está entregando pocos cuadros. ')+'Si el video se entrecorta, puedes activar el Modo ahorro o bajar la calidad. No se cambia nada solo.','info');
   }
 }
+// Cuadro de estado sobre la Pantalla (minimizada y maximizada): EN VIVO + Mbps + cuadros por segundo + calidad + tiempo. Solo se ve en la ventana: no entra en el video.
+function bcHudRefresh(){
+  var h=document.getElementById('bcs-hud');if(!h)return;
+  var st=document.getElementById('bcf-st'),t=st?String(st.textContent||'EN VIVO'):'EN VIVO',w=!!(st&&String(st.className||'').indexOf('bcf-warn')>=0),dg=_BC.diag||{},more=[],k=_BC.kbps;
+  if(t==='EN VIVO'&&k!=null)t+=' · '+(k>=1000?(k/1000).toFixed(1)+' Mbps':k+' kbps');
+  if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');
+  if(_BC.t0)more.push(lsDur((Date.now()-_BC.t0)/1000));
+  h.className='bcs-hud'+(w?' warn':'');
+  h.innerHTML='<span class="d"></span><b>'+nfEsc(t)+'</b>'+(more.length?'<small>'+more.join(' · ')+'</small>':'');
+}
 function bcStatus(t){var e=document.getElementById('bcf-st');if(e){e.textContent=t;e.className=t==='EN VIVO'?'':'bcf-warn';}}
 async function bcWake(){
   try{if(window.AndroidWidget&&AndroidWidget.keepAwake)AndroidWidget.keepAwake(!!_BC.id);}catch(e){}   // app Android: pantalla siempre encendida mientras se transmite
@@ -12269,7 +12288,7 @@ function bcOpenStage(){
     +'<div class="bcs-main'+(withScore?' bcs-sc':'')+'">'
     +(withScore?'<div class="bcs-side bcs-left" id="bcs-left"></div>':'')
     +'<div class="bcs-center">'+(withScore?'<div class="bxs" id="bcs-bx"></div>':'')
-    +'<div class="bcs-box"><div class="bcs-stage" id="bcs-stage"><video id="bcs-v" muted autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></video><div class="bcs-items" id="bcs-items"></div>'+(_BC.wm?'<div class="bcs-wm" id="bcs-wm">VBS <b>POWER</b></div>':'')+'</div></div><div id="bcs-cams" class="bcf-cams"></div></div>'
+    +'<div class="bcs-box"><div class="bcs-stage" id="bcs-stage"><video id="bcs-v" muted autoplay playsinline poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></video><div class="bcs-items" id="bcs-items"></div><div class="bcs-hud" id="bcs-hud"></div>'+(_BC.wm?'<div class="bcs-wm" id="bcs-wm">VBS <b>POWER</b></div>':'')+'</div></div><div id="bcs-cams" class="bcf-cams"></div></div>'
     +(withScore?'<div class="bcs-side bcs-right" id="bcs-right"></div>':'')
     +'</div>'
     +'<div class="bcs-tray" id="bcs-tray"'+(_BC.stageGfxBtn?' style="display:none"':'')+'></div>';
@@ -12287,9 +12306,10 @@ function bcOpenStage(){
       if(!document.getElementById('bc-stage')||!_BC.id){clearInterval(tm2);return;}
       var t=document.getElementById('bcl-tm');if(t)t.textContent=lsDur((Date.now()-_BC.t0)/1000);
       var s0=document.getElementById('bcf-st'),d=document.getElementById('bcl-st');if(s0&&d){d.textContent=s0.textContent;}
+      try{bcHudRefresh();}catch(x){}
     },1000);
   }catch(e){}
-  bcsStatsRefresh();
+  bcsStatsRefresh();try{bcHudRefresh();}catch(e){}
   try{bcWmFit();if(window.ResizeObserver)new ResizeObserver(bcWmFit).observe(document.getElementById('bcs-stage'));}catch(e){}
   try{bcMosPrev();}catch(e){}
   try{plcRefresh();}catch(e){}
