@@ -253,7 +253,8 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .lsi-zm .lsi-zv{color:#fff;font-size:10px;min-width:34px;text-align:center;cursor:pointer;user-select:none}
 .lsi-bg{position:absolute;top:-10px;left:-10px;width:22px;height:22px;border-radius:50%;border:none;background:var(--acc);color:#000;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}
 .lsi-mx{position:absolute;bottom:-10px;left:-10px;width:22px;height:22px;border-radius:50%;border:none;background:#3b82f6;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi-mx.on{background:#f59e0b;color:#000}
-.bcs-locked .lsi-rs,.bcs-locked .lsi-zm,.bcs-locked .lsi-bg,.bcs-locked .lsi-mx,.bcs-locked .lsi-x{display:none!important}
+.bcs-locked .lsi-rs,.bcs-locked .lsi-zm,.bcs-locked .lsi-bg,.bcs-locked .lsi-mx,.bcs-locked .lsi-x,.bcs-locked .lsi-cr{display:none!important}
+.lsi-cr{position:absolute;top:-10px;left:16px;width:22px;height:22px;border-radius:50%;border:none;background:#8b5cf6;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi.cap .lsi-cr{top:-24px;left:16px}
 .bcs-locked .lsi-bd{cursor:default}
 /* barra de adelantar/retroceder de los videos puestos en la transmision (solo en tu Pantalla) */
 .lsi-sk{position:absolute;left:3%;right:3%;bottom:4px;z-index:4;display:none;align-items:center;gap:4px;background:rgba(0,0,0,.68);border-radius:12px;padding:2px 6px;touch-action:none;color:#fff;font-size:10px}
@@ -8636,9 +8637,9 @@ function lsReflow(el,ifr,w,h){
 // Barra para adelantar / retroceder el video directamente sobre el grafico, en tu Pantalla (aparece solo cuando el elemento es un video)
 function lsSkAttach(el,id,page){
   var b=document.createElement('div');b.className='lsi-sk';
-  b.innerHTML='<button type="button" data-d="-10" title="Retroceder 10 s">&#9194;</button><input type="range" min="0" max="1000" value="0"><button type="button" data-d="10" title="Adelantar 10 s">&#9193;</button><span>0:00</span>';
+  b.innerHTML=(page==='vf'?'<button type="button" data-c="pa" title="Pausar / reproducir">&#9208;&#65039;</button><button type="button" data-c="mu" title="Quitar / poner el sonido">&#128266;</button><button type="button" data-c="lp" title="Repetir en bucle">&#128257;</button>':'')+'<button type="button" data-d="-10" title="Retroceder 10 s">&#9194;</button><input type="range" min="0" max="1000" value="0"><button type="button" data-d="10" title="Adelantar 10 s">&#9193;</button><span>0:00</span>';
   ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){b.addEventListener(ev,function(e){e.stopPropagation();});});
-  Array.prototype.forEach.call(b.querySelectorAll('button'),function(x){x.addEventListener('click',function(){lsSkRel(id,page,parseInt(x.getAttribute('data-d'),10));});});
+  Array.prototype.forEach.call(b.querySelectorAll('button'),function(x){x.addEventListener('click',function(){var c=x.getAttribute('data-c');if(c){var k=lsSkKey(id);if(k!=null)vfCtl(k,c);return;}lsSkRel(id,page,parseInt(x.getAttribute('data-d'),10));});});
   var r=b.querySelector('input');
   r.addEventListener('pointerdown',function(){_skDrag=1;});r.addEventListener('pointerup',function(){_skDrag=0;});r.addEventListener('change',function(){_skDrag=0;});
   r.addEventListener('input',function(){lsSkAbs(id,page,r.value/1000);});
@@ -8659,7 +8660,7 @@ function lsRenderItems(host,items,gid,edit){
     if(!el){
       el=document.createElement('div');el.className='lsi'+(edit?' lse':'');el.setAttribute('data-id',it.id);
       el.innerHTML='<div class="lsi-fr">'+(isX?'<div class="lsx"></div>':'<iframe scrolling="no" loading="lazy" referrerpolicy="no-referrer" allowtransparency="true" tabindex="-1"></iframe>')+'</div>'
-        +(edit?'<div class="lsi-bd"></div><button class="lsi-x" title="Quitar">&#10005;</button><button class="lsi-mx" title="Maximizar: cubrir toda la pantalla / volver a su tamaño">&#9974;</button><button class="lsi-bg" title="Fondo transparente / opaco">&#9680;</button><div class="lsi-zm"><button class="lsi-zo" title="Reducir el gráfico (mantén pulsado)">&#8722;</button><span class="lsi-zv" title="Doble clic: 100%">100%</span><button class="lsi-zi" title="Ampliar el gráfico (mantén pulsado)">+</button></div><div class="lsi-rs" title="Tamaño de la caja"></div>':'');
+        +(edit?'<div class="lsi-bd"></div><button class="lsi-x" title="Quitar">&#10005;</button><button class="lsi-mx" title="Maximizar: cubrir toda la pantalla / volver a su tamaño">&#9974;</button>'+(it.page==='wg'?'<button class="lsi-cr" title="Recortar: mostrar solo una parte de la página">&#9986;</button>':'')+'<button class="lsi-bg" title="Fondo transparente / opaco">&#9680;</button><div class="lsi-zm"><button class="lsi-zo" title="Reducir el gráfico (mantén pulsado)">&#8722;</button><span class="lsi-zv" title="Doble clic: 100%">100%</span><button class="lsi-zi" title="Ampliar el gráfico (mantén pulsado)">+</button></div><div class="lsi-rs" title="Tamaño de la caja"></div>':'');
       host.appendChild(el);
       if(edit)lsBindEdit(el,it);
       if(edit&&(it.page==='vf'||it.page==='pl'))lsSkAttach(el,it.id,it.page);
@@ -8834,6 +8835,8 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
         ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(cnm,cpx+cpd,cpy+cph/2+cfs*0.04,ctw);ctx.restore();
       }
     }
+  }else if(e.kind==='wg'&&e.pc&&e.manual){
+    wgManualDraw(ctx,e,x,y,w,h);
   }else if(e.kind==='wg'&&e.pc&&wgPcApi()==='region'){
     // Region Capture copia TODO lo que haya en esa zona de la pantalla (avisos, ventanas): con algo encima se dibuja la ultima copia limpia
     if(!e.ok||!e.wv||e.wv.readyState<2||!e.wv.videoWidth)return;
@@ -9024,6 +9027,7 @@ setInterval(function(){
       if(it.page==='pl'){var c2=_PLY.vis.cur;v=(c2&&c2.kind==='v')?c2.el:null;}else v=el.querySelector('video');
       if(!v||!(v.duration>0)){b.style.display='none';return;}
       b.style.display='flex';
+      if(it.page==='vf'){var dd=it.d||{};Array.prototype.forEach.call(b.querySelectorAll('[data-c]'),function(bt){var c=bt.getAttribute('data-c');if(c==='pa')bt.innerHTML=dd.pa?'&#9654;&#65039;':'&#9208;&#65039;';else if(c==='mu')bt.innerHTML=dd.mu?'&#128263;':'&#128266;';else bt.style.opacity=dd.lp?'1':'.4';});}
       b.querySelector('input').value=Math.round(1000*(v.currentTime||0)/v.duration);
       b.querySelector('span').textContent=skFmt(v.currentTime)+' / '+skFmt(v.duration);
     });
@@ -9080,8 +9084,12 @@ async function vfDelete(k){
 }
 // Tu Pantalla (y la app de quien lo tenga): el video suena en silencio; el sonido va por el mezclador del compositor
 function vfDomFill(x,d){
-  var f=_PLY.files[d.k],stage=!!(x.closest&&x.closest('.lse')),key='vf'+(d.k||'')+(f?'1':'0')+(d.lp?1:0)+(d.pa?1:0)+(d.rs||0);
-  if(x._sig===key){if(d.sk&&x._skn!==d.sk.n){x._skn=d.sk.n;skApply(x.querySelector('video'),d.sk);}return;}x._sig=key;x._skn=(d.sk&&d.sk.n)||0;
+  var f=_PLY.files[d.k],stage=!!(x.closest&&x.closest('.lse')),key='vf'+(d.k||'')+(f?'1':'0')+(d.rs||0);
+  if(x._sig===key){
+    var v0=x.querySelector('video');   // pausa / bucle se aplican al mismo video (antes se recreaba y volvia al segundo 0)
+    if(v0){v0.loop=!!d.lp;if(d.pa){if(!v0.paused)v0.pause();}else if(v0.paused){var p0=v0.play();if(p0&&p0.catch)p0.catch(function(){});}}
+    if(d.sk&&x._skn!==d.sk.n){x._skn=d.sk.n;skApply(x.querySelector('video'),d.sk);}return;
+  }x._sig=key;x._skn=(d.sk&&d.sk.n)||0;
   x.className='lsx wg';x.innerHTML='';
   if(!f){x.innerHTML=stage?'<div class="pl-ph">&#127916; Video<br><small>No está en este dispositivo</small></div>':'';return;}
   var v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.loop=!!d.lp;v.src=plUrl(d.k);v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
@@ -9346,9 +9354,17 @@ function wgParse(u,mute){
     return{kind:'web',src:u};
   }catch(e){return null;}
 }
+// Recorte del widget: d.cr = [izquierda, arriba, derecha, abajo] en % (0-80). Se hace en el HTML (la caja muestra solo esa parte, ampliada),
+// asi TODO lo que lee la caja (captura de pestana en PC, copia nativa de Android, espectadores de la app) ya sale recortado.
+function wgCrop(d){var c=(d&&d.cr)||[0,0,0,0],o=[],i,n;for(i=0;i<4;i++){n=parseFloat(c[i]);o.push(isFinite(n)?Math.max(0,Math.min(80,n)):0);}if(o[0]+o[2]>90)o[2]=90-o[0];if(o[1]+o[3]>90)o[3]=90-o[1];return o;}
+function wgApplyCrop(x,d){
+  var g=x.querySelector('.wgc');if(!g)return;
+  var c=wgCrop(d),vw=(100-c[0]-c[2])/100,vh=(100-c[1]-c[3])/100;
+  g.style.left=(-(c[0]/100)/vw*100)+'%';g.style.top=(-(c[1]/100)/vh*100)+'%';g.style.width=(100/vw)+'%';g.style.height=(100/vh)+'%';
+}
 function wgDomFill(x,d){
-  var stage=!!(x.closest&&x.closest('.lse')),snd=!!(window._SP&&_SP.wgSnd),key='wg'+(d.u||'')+(stage?'s':'v')+(snd?'1':'0');
-  if(x._sig===key)return;x._sig=key;
+  var stage=!!(x.closest&&x.closest('.lse')),snd=!!(window._SP&&_SP.wgSnd),key='wg'+(d.u||'')+(d.px?'p':'')+(stage?'s':'v')+(snd?'1':'0');
+  if(x._sig===key){wgApplyCrop(x,d);return;}x._sig=key;
   x.className='lsx wg';x.innerHTML='';
   // en tu Pantalla suena en silencio (el microfono lo captaria). El espectador lo ve siempre y lo oye en cuanto activa el sonido del en vivo
   // (el navegador / WebView no deja arrancar con sonido sin un toque: antes el reproductor quedaba negro)
@@ -9359,12 +9375,16 @@ function wgDomFill(x,d){
     var v=document.createElement('video');v.setAttribute('playsinline','');v.autoplay=true;v.loop=true;v.muted=stage;v.src=w.src;v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
     x.appendChild(v);var pr=v.play();if(pr&&pr.catch)pr.catch(function(){v.muted=true;try{v.play();}catch(e){}});
   }else{
+    var g=document.createElement('div');g.className='wgc';g.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%';
     var f=document.createElement('iframe');f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');f.setAttribute('allowfullscreen','');
     f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('tabindex','-1');
     f.style.cssText='border:0;width:100%;height:100%;background:#000';
+    var wb='';
+    // "Modo compatible" (d.px): paginas que prohiben mostrarse dentro de otras (X-Frame-Options / frame-ancestors) se abren a traves del Worker (/wgp), que les quita esa prohibicion
+    try{if(d.px&&w.kind==='web'&&CFG.workerUrl){var pu=new URL('/wgp',CFG.workerUrl);pu.searchParams.set('u',d.u);wb=pu.href;}}catch(e){wb='';}
     // En la app (Capacitor) el origen no es https real y YouTube/Vimeo rechazan el video: se abre desde la pagina /wg del Worker (origen https valido)
-    var wb='';try{if(IS_NATIVE_APP&&CFG.workerUrl&&w.kind!=='vid'){var wu=new URL('/wg',CFG.workerUrl);wu.searchParams.set('u',d.u);wu.searchParams.set('m',(stage||!snd)?'1':'0');wb=wu.href;}}catch(e){wb='';}
-    f.src=wb||w.src;x.appendChild(f);
+    try{if(!wb&&IS_NATIVE_APP&&CFG.workerUrl&&w.kind!=='vid'){var wu=new URL('/wg',CFG.workerUrl);wu.searchParams.set('u',d.u);wu.searchParams.set('m',(stage||!snd)?'1':'0');wb=wu.href;}}catch(e){wb='';}
+    f.src=wb||w.src;g.appendChild(f);x.appendChild(g);wgApplyCrop(x,d);
   }
 }
 // En la app de Android, los widgets de YouTube / Vimeo / web se copian de la pantalla (AndroidWidget, ver WidgetCaptureBridge.java) y se pintan
@@ -9379,7 +9399,7 @@ function bcCapDirty(r){
   if(!r)return false;
   var hit=function(q){return q&&q.width>0&&r.right>q.left&&r.left<q.right&&r.bottom>q.top&&r.top<q.bottom;};
   if(document.getElementById('mo'))return true;   // ventana abierta: oscurece toda la pantalla
-  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn');
+  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn,#wgcrop-pn');
   for(var i=0;i<els.length;i++){if(hit(els[i].getBoundingClientRect()))return true;}
   var f=document.getElementById('bc-float');
   if(f&&f.offsetParent!==null&&!f.classList.contains('bcf-mini')&&hit(f.getBoundingClientRect()))return true;
@@ -9416,7 +9436,7 @@ function wgPcApi(){
   }catch(e){}
   return'';
 }
-function wgPcSupported(){return !wgNat()&&!!wgPcApi();}
+function wgPcSupported(){return !wgNat()&&!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);}   // sin Element/Region Capture se recorta a mano (wgManualDraw)
 function wgPcDiag(){
   var v=(String(navigator.userAgent||'').match(/(?:Chrome|Edg)\/(\d+)/)||[])[1]||'?';
   return'Chrome/Edge '+v+' · Element:'+(typeof RestrictionTarget)+' · Region:'+(typeof CropTarget)+' · BrowserCapture:'+(typeof window.BrowserCaptureMediaStreamTrack);
@@ -9426,22 +9446,53 @@ async function wgPcEnsure(){
   var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:30}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
   var tr=st.getVideoTracks()[0],ds='';try{ds=(tr.getSettings()||{}).displaySurface||'';}catch(e){}
   if(ds&&ds!=='browser'){st.getTracks().forEach(function(t){t.stop();});throw new Error('Debes elegir "Esta pestaña".');}
-  tr.onended=function(){_BC.pcCap=null;};
+  tr.onended=function(){_BC.pcCap=null;_BC.pcFull=null;};
+  // la captura completa de la pestana SOLO sirve de fuente: al video de salida entra unicamente el recuadro de cada widget (recorte manual / Element Capture)
+  try{var fv=document.createElement('video');fv.muted=true;fv.playsInline=true;fv.srcObject=st;var fp=fv.play();if(fp&&fp.catch)fp.catch(function(){});_BC.pcFull=fv;}catch(x){}
   _BC.pcCap=st;return st;
 }
 async function wgPcAttach(e){
   var cap=_BC.pcCap;if(!cap||!cap.active)return;
   var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
   if(!el)return;
-  try{
-    var t=cap.getVideoTracks()[0].clone();
-    if(wgPcApi()==='element'){await t.restrictTo(await RestrictionTarget.fromElement(el));}
-    else{await t.cropTo(await CropTarget.fromElement(el));}
-    e.pcTrack=t;e.wv.srcObject=new MediaStream([t]);
-    await e.wv.play();e.ok=true;
-  }catch(x){
-    if(!_BC.pcWarned){_BC.pcWarned=true;toast('No se pudo capturar el widget: '+((x&&x.message)||'error')+'. Tiene que estar visible en tu Pantalla de transmisión.','error');}
+  e.capId=cap.id;
+  var api=wgPcApi();
+  if(api&&!e.noApi){
+    try{
+      var t=cap.getVideoTracks()[0].clone();
+      if(api==='element'){await t.restrictTo(await RestrictionTarget.fromElement(el));}
+      else{await t.cropTo(await CropTarget.fromElement(el));}
+      e.pcTrack=t;e.wv.srcObject=new MediaStream([t]);
+      var pp=e.wv.play();if(pp&&pp.catch)pp.catch(function(){});   // ya no se espera: con un recuadro sin cambios play() no resuelve y el widget quedaba "pendiente" para siempre
+      e.ok=true;e.t1=performance.now();e.manual=false;
+      return;
+    }catch(x){
+      e.apiErr=(x&&((x.name||'')+': '+(x.message||'')))||'error';e.noApi=true;
+      try{if(e.pcTrack)e.pcTrack.stop();}catch(z){}e.pcTrack=null;
+      if(!_BC.pcWarned){_BC.pcWarned=true;toast('La captura por elemento falló ('+e.apiErr+'). Se usa el recorte manual de la pestaña.','info');}
+    }
   }
+  e.manual=true;e.ok=true;   // respaldo: se recorta el recuadro del widget de la captura completa de la pestana
+}
+// Recorte manual: del video de la pestana compartida se copia SOLO el rectangulo del widget (nunca la pestana completa)
+function wgManualDraw(ctx,e,x,y,w,h){
+  var v=_BC.pcFull;if(!v||v.readyState<2||!v.videoWidth)return;
+  var fe=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');if(!fe)return;
+  var r=fe.getBoundingClientRect(),iw=window.innerWidth,ih=window.innerHeight;if(!(iw>0&&ih>0))return;
+  var kx=v.videoWidth/iw,ky=v.videoHeight/ih;
+  var l=Math.max(0,r.left),t=Math.max(0,r.top),rr=Math.min(iw,r.right),bb=Math.min(ih,r.bottom);
+  if(rr-l<8||bb-t<8)return;
+  var pn=performance.now();
+  if(!e._dt||pn-e._dt>120){e._dc=bcCapDirty(r);e._dt=pn;}
+  if(!e.snap)e.snap=document.createElement('canvas');
+  if(!e._dc){
+    var sw=Math.max(1,Math.round((rr-l)*kx)),sh=Math.max(1,Math.round((bb-t)*ky));
+    if(e.snap.width!==sw||e.snap.height!==sh){e.snap.width=sw;e.snap.height=sh;}
+    try{e.snap.getContext('2d').drawImage(v,l*kx,t*ky,(rr-l)*kx,(bb-t)*ky,0,0,sw,sh);}catch(z){return;}
+  }
+  if(!e.snap.width)return;   // con algo encima (aviso, ventana) se dibuja la ultima copia limpia
+  var kk=Math.min(w/e.snap.width,h/e.snap.height);
+  ctx.drawImage(e.snap,x+(w-e.snap.width*kk)/2,y+(h-e.snap.height*kk)/2,e.snap.width*kk,e.snap.height*kk);
 }
 // Chrome solo deja pedir la captura de la pestana con un clic del usuario. Si hay widgets en pantalla y aun no se comparte, aparece este boton fijo.
 function wgPcPromptShow(){
@@ -9459,6 +9510,33 @@ function wgPcPromptShow(){
   document.body.appendChild(b);
 }
 function wgPcPromptHide(){var b=document.getElementById('wgpc-btn');if(b)b.remove();}
+// ═══════════════ RECORTAR UN WIDGET (mostrar solo una parte de la pagina) ═══════════════
+function wgCropClose(){var p=document.getElementById('wgcrop-pn');if(p)p.remove();}
+function wgCropOpen(id){
+  var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it||it.page!=='wg')return;
+  wgCropClose();
+  var c=wgCrop(it.d||{}),nm=['Izquierda','Arriba','Derecha','Abajo'],p=document.createElement('div');p.id='wgcrop-pn';
+  p.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10003;width:min(92vw,360px);background:var(--bg2,#111827);color:var(--t1,#fff);border:1px solid var(--bd,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
+  ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){p.addEventListener(ev,function(e){e.stopPropagation();});});
+  p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>&#9986;&#65039; Recortar widget</b><button type="button" onclick="wgCropClose()" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer">&#10005;</button></div>'
+    +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Oculta lo que no te interesa: lo que queda se amplía y es lo que sale en tu Pantalla, en la app y en YouTube.</div>'
+    +nm.map(function(q,i){return'<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:62px">'+q+'</span><input type="range" min="0" max="80" step="1" value="'+c[i]+'" style="flex:1" oninput="wgCropSet(\''+id+'\','+i+',this.value)"><b id="wgcr-v'+i+'" style="width:34px;text-align:right">'+c[i]+'%</b></div>';}).join('')
+    +'<label style="display:flex;align-items:center;gap:6px;margin-top:8px;line-height:1.3"><input type="checkbox" '+((it.d&&it.d.px)?'checked ':'')+'onchange="wgProxySet(\''+id+'\',this.checked)"> Modo compatible (actívalo si la página aparece en blanco)</label>'
+    +'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn" style="flex:1" onclick="wgCropReset(\''+id+'\')">Quitar recorte</button><button type="button" class="btn bp" style="flex:1" onclick="wgCropClose()">Listo</button></div>';
+  document.body.appendChild(p);
+}
+function wgCropSet(id,i,val){
+  var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
+  var d=it.d=it.d||{},c=wgCrop(d);c[i]=Math.max(0,Math.min(80,parseInt(val,10)||0));
+  if(c[0]+c[2]>90){if(i===0)c[0]=90-c[2];else c[2]=90-c[0];}if(c[1]+c[3]>90){if(i===1)c[1]=90-c[3];else c[3]=90-c[1];}
+  d.cr=c;if(!c.some(function(n){return n>0;}))delete d.cr;
+  for(var k=0;k<4;k++){var s=document.getElementById('wgcr-v'+k);if(s)s.textContent=c[k]+'%';}
+  try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
+  bcCommitLayout();
+}
+function wgCropReset(id){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;if(it.d)delete it.d.cr;try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();wgCropOpen(id);}
+function wgProxySet(id,on){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;var d=it.d=it.d||{};if(on)d.px=1;else delete d.px;try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();}
+
 function wgPcPromptCheck(){
   var items=(_BC.burn&&_BC.burn.items)||{},any=Object.keys(items).some(function(k){return items[k]&&items[k].pc;});
   if(!any||(_BC.pcCap&&_BC.pcCap.active))wgPcPromptHide();
@@ -9485,6 +9563,10 @@ function wgPcWatch(){
 }
 setInterval(wgPcWatch,2000);
 function wgPcTick(e){
+  var cap0=_BC.pcCap;
+  if(e.ok&&cap0&&cap0.active&&e.capId&&e.capId!==cap0.id){e.ok=false;e.noApi=false;e.manual=false;e.pcTrack=null;}   // se volvio a compartir la pestana: se vuelve a enlazar
+  // si Element/Region Capture no entrega cuadros en 5 s, se pasa al recorte manual
+  if(e.ok&&!e.manual&&e.t1&&performance.now()-e.t1>5000&&!(e.wv&&e.wv.videoWidth>0)){e.noApi=true;e.ok=false;try{if(e.pcTrack)e.pcTrack.stop();}catch(z){}e.pcTrack=null;}
   if(e.ok||e.busy)return;
   var cap=_BC.pcCap;if(!cap||!cap.active){wgPcPromptShow();return;}
   wgPcPromptHide();
@@ -9516,7 +9598,8 @@ function wgLoad(){var a=[];try{a=JSON.parse(bcLsGet('vp_bc_wgs')||'[]');}catch(e
 function wgOpenM(){
   showM('<div class="mhd"><div class="mtl">&#128279; Widget con URL</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd">'+BCX_MODAL_CSS
     +'<div class="fg"><label class="fl">Nombre (para identificarlo rápido)</label><input class="fi" id="wg-n" maxlength="30" placeholder="Ej.: Resumen de ayer"></div><div class="fg"><label class="fl">Pega la URL (https)</label><input class="fi" id="wg-u" maxlength="480" placeholder="https://www.youtube.com/watch?v=…" oninput="wgInfo()"></div>'
-    +'<div id="wg-info" style="font-size:12px;color:var(--t2);line-height:1.5;margin:4px 0 10px"></div>'
+    +'<div id="wg-info" style="font-size:12px;color:var(--t2);line-height:1.5;margin:4px 0 6px"></div>'
+    +'<label style="display:flex;align-items:flex-start;gap:6px;font-size:12px;color:var(--t2);line-height:1.4;margin:0 0 10px"><input type="checkbox" id="wg-px" style="margin-top:2px"> Modo compatible: actívalo si la página no carga (sitios que no permiten mostrarse dentro de otras). Para recortarlo, usa la tijera &#9986; sobre el widget.</label>'
     +(wgNat()?'<div class="fg"><label class="fl">Calidad del widget en YouTube (app Android)</label><select class="fs" id="wg-q" onchange="bcLsSet(\'vp_wgq\',this.value)"><option value="n"'+((bcLsGet('vp_wgq')||'a')==='n'?' selected':'')+'>Normal (~8 cuadros/s, ahorra batería)</option><option value="a"'+((bcLsGet('vp_wgq')||'a')==='a'?' selected':'')+'>Alta (~15 cuadros/s)</option><option value="m"'+((bcLsGet('vp_wgq')||'a')==='m'?' selected':'')+'>Máxima (~24 cuadros/s, gasta más y calienta)</option></select></div>':'')
     +'<button class="btn bp" style="width:100%" onclick="wgPut()">Poner en el video</button>'
     +'<div class="xsec">Mis widgets guardados</div><div id="wg-list"></div>'
@@ -9549,7 +9632,8 @@ function wgPut(){
   var a=wgLoad().filter(function(x){return x.u!==u;});a.unshift({u:u,n:nm});bcLsSet('vp_bc_wgs',JSON.stringify(a.slice(0,12)));
   var n=(_BC.layout||[]).filter(function(x){return x.page==='wg';}).length;
   var w0=wgParse(u,false),pcCap=(w0&&w0.kind!=='vid'&&wgPcSupported())?wgPcEnsure():null;   // PC: pide compartir la pestana (con el clic actual)
-  if(bcXAdd('wg',{u:u,n:nm},{x:30+Math.min(n,4)*3,y:10+Math.min(n,4)*3,w:40,h:40})){cM();
+  var pxOn=!!((document.getElementById('wg-px')||{}).checked);
+  if(bcXAdd('wg',pxOn?{u:u,n:nm,px:1}:{u:u,n:nm},{x:30+Math.min(n,4)*3,y:10+Math.min(n,4)*3,w:40,h:40})){cM();
     if(pcCap){
       pcCap.then(function(){
         if(!(_BC.burn&&_BC.burn.on)&&bcBurnSupported()){try{bcBurnStart();}catch(e){}}
@@ -12258,6 +12342,8 @@ function lsBindEdit(el,it0){
   }
   el.querySelector('.lsi-bd').addEventListener('pointerdown',function(e){drag(e,'move');});
   el.querySelector('.lsi-rs').addEventListener('pointerdown',function(e){drag(e,'size');});
+  var crb=el.querySelector('.lsi-cr');
+  if(crb){['pointerdown','mousedown','touchstart'].forEach(function(ev){crb.addEventListener(ev,function(e){e.stopPropagation();});});crb.addEventListener('click',function(e){e.stopPropagation();if(_BC.lock)return;wgCropOpen(it0.id);});}
   el.querySelector('.lsi-x').addEventListener('click',function(e){
     e.stopPropagation();if(_BC.lock)return;_BC.layout=_BC.layout.filter(function(x){return x.id!==it0.id;});
     if(_BC.stageRedraw)_BC.stageRedraw();bcCommitLayout();
