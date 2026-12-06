@@ -6530,7 +6530,7 @@ async function mlbLoadTeams(){
   var r=await api('mlbLookup',{what:'teams',leagueId:lid,season:season});
   if(!r||!r.ok){mlbMsg((r&&r.error)||'Error','1');return;}
   var el=document.getElementById('mlb-mt');if(!el)return;
-  el.innerHTML='<option value="">— elige el equipo —</option>'+(r.teams.length>1?'<option value="ALL">&#9733; TODOS los equipos de la liga (importar todo de una vez)</option>':'')+r.teams.map(function(t){return'<option value="'+t.id+'" data-name="'+mlbEsc(t.name)+'" data-abbr="'+mlbEsc(t.abbreviation)+'" data-city="'+mlbEsc(t.city)+'">'+mlbEsc(t.name)+'</option>';}).join('');
+  el.innerHTML='<option value="">— elige el equipo —</option>'+(r.teams.length>1?'<option value="ALL">&#9733; TODOS los equipos de la liga (importar todo de una vez)</option>':'')+r.teams.map(function(t){return'<option value="'+t.id+'" data-name="'+mlbEsc(t.name)+'" data-abbr="'+mlbEsc(t.abbreviation)+'" data-city="'+mlbEsc(t.city)+'">'+(t.star?'&#9733; ':'')+mlbEsc(t.name)+(t.star&&t.lg?' · '+mlbEsc(t.lg):'')+'</option>';}).join('');
   mlbMsg(r.teams.length?r.teams.length+' equipos encontrados.':'La API no devolvió equipos para esa liga y año.',!r.teams.length);
 }
 async function mlbLoadRosterAll(){
@@ -8834,6 +8834,18 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
         ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.fillText(cnm,cpx+cpd,cpy+cph/2+cfs*0.04,ctw);ctx.restore();
       }
     }
+  }else if(e.kind==='wg'&&e.pc&&wgPcApi()==='region'){
+    // Region Capture copia TODO lo que haya en esa zona de la pantalla (avisos, ventanas): con algo encima se dibuja la ultima copia limpia
+    if(!e.ok||!e.wv||e.wv.readyState<2||!e.wv.videoWidth)return;
+    var pn=performance.now();
+    if(!e._dt||pn-e._dt>120){var fe=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');e._dc=fe?bcCapDirty(fe.getBoundingClientRect()):false;e._dt=pn;}
+    if(!e._dc&&(!e.snap||pn-(e.snapT||0)>500)){
+      var sw=e.wv.videoWidth,sh=e.wv.videoHeight;if(!e.snap)e.snap=document.createElement('canvas');
+      if(e.snap.width!==sw||e.snap.height!==sh){e.snap.width=sw;e.snap.height=sh;}
+      e.snap.getContext('2d').drawImage(e.wv,0,0,sw,sh);e.snapT=pn;
+    }
+    var srcv=(e._dc&&e.snap)?e.snap:e.wv,sw2=srcv.videoWidth||srcv.width,sh2=srcv.videoHeight||srcv.height,kk=Math.min(w/sw2,h/sh2);
+    ctx.drawImage(srcv,x+(w-sw2*kk)/2,y+(h-sh2*kk)/2,sw2*kk,sh2*kk);
   }else if(e.kind==='wg'&&e.nat){
     // widget copiado de la pantalla (YouTube / Vimeo / web): se pinta completo, sin deformarse
     if(!e.ok||!e.im||!e.im.naturalWidth)return;
@@ -9361,6 +9373,18 @@ function wgNat(){try{return !!(window.AndroidWidget&&AndroidWidget.isSupported&&
 // Calidad de la copia (Normal ~8 cuadros/s, Alta ~15, Maxima ~24): mas calidad = mas bateria y calor
 var WG_Q={n:{ms:120,w:640},a:{ms:66,w:854},m:{ms:42,w:1280}};
 function wgQ(){var k='a';try{k=bcLsGet('vp_wgq')||'a';}catch(x){}return WG_Q[k]||WG_Q.a;}
+// ¿Hay algo ENCIMA del widget en tu pantalla (aviso, ventana, panel de graficos, recuadro flotante)? Entonces ese momento NO se captura: el espectador sigue viendo el
+// ultimo cuadro limpio. (Con "Element Capture" de Chrome esto no hace falta: ese modo ignora lo que se ponga encima.)
+function bcCapDirty(r){
+  if(!r)return false;
+  var hit=function(q){return q&&q.width>0&&r.right>q.left&&r.left<q.right&&r.bottom>q.top&&r.top<q.bottom;};
+  if(document.getElementById('mo'))return true;   // ventana abierta: oscurece toda la pantalla
+  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn');
+  for(var i=0;i<els.length;i++){if(hit(els[i].getBoundingClientRect()))return true;}
+  var f=document.getElementById('bc-float');
+  if(f&&f.offsetParent!==null&&!f.classList.contains('bcf-mini')&&hit(f.getBoundingClientRect()))return true;
+  return false;
+}
 function wgNatPull(e){
   try{
     var q=wgQ(),now=Date.now();
@@ -9370,7 +9394,7 @@ function wgNatPull(e){
       if(el){
         var r=el.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
         if(r.width>8&&r.height>8&&r.bottom>0&&r.right>0&&r.left<window.innerWidth&&r.top<window.innerHeight){
-          AndroidWidget.grab(e.key,r.left*dpr,r.top*dpr,r.width*dpr,r.height*dpr,q.w);
+          if(!bcCapDirty(r))AndroidWidget.grab(e.key,r.left*dpr,r.top*dpr,r.width*dpr,r.height*dpr,q.w);   // con algo encima no se captura
         }
       }
     }
@@ -9381,8 +9405,21 @@ function wgNatPull(e){
 // ── PC (como OBS): se captura el widget de la propia pestana con "Region Capture" ──
 // Una pagina no puede leer los pixeles de un iframe de YouTube/Vimeo, pero SI puede capturar su propia pestana (getDisplayMedia, el navegador pide permiso una vez)
 // y recortar esa captura al recuadro del widget (CropTarget / cropTo). Ese recorte entra al lienzo como un video mas, igual que la camara.
-function wgPcSupported(){
-  try{return !wgNat()&&typeof CropTarget!=='undefined'&&!!(window.MediaStreamTrack&&MediaStreamTrack.prototype.cropTo)&&!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);}catch(e){return false;}
+// OJO: cropTo() / restrictTo() NO estan en MediaStreamTrack: estan en BrowserCaptureMediaStreamTrack (la clase de las pistas de getDisplayMedia).
+// Chrome/Edge reciente: "Element Capture" (RestrictionTarget + restrictTo, ignora lo que se ponga encima del recuadro) o "Region Capture" (CropTarget + cropTo).
+function wgPcApi(){
+  try{
+    if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))return'';
+    var B=window.BrowserCaptureMediaStreamTrack,M=window.MediaStreamTrack;
+    if(typeof RestrictionTarget!=='undefined'&&((B&&B.prototype.restrictTo)||(M&&M.prototype.restrictTo)))return'element';
+    if(typeof CropTarget!=='undefined'&&((B&&B.prototype.cropTo)||(M&&M.prototype.cropTo)))return'region';
+  }catch(e){}
+  return'';
+}
+function wgPcSupported(){return !wgNat()&&!!wgPcApi();}
+function wgPcDiag(){
+  var v=(String(navigator.userAgent||'').match(/(?:Chrome|Edg)\/(\d+)/)||[])[1]||'?';
+  return'Chrome/Edge '+v+' · Element:'+(typeof RestrictionTarget)+' · Region:'+(typeof CropTarget)+' · BrowserCapture:'+(typeof window.BrowserCaptureMediaStreamTrack);
 }
 async function wgPcEnsure(){
   if(_BC.pcCap&&_BC.pcCap.active)return _BC.pcCap;
@@ -9397,8 +9434,9 @@ async function wgPcAttach(e){
   var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
   if(!el)return;
   try{
-    var t=cap.getVideoTracks()[0].clone(),ct=await CropTarget.fromElement(el);
-    await t.cropTo(ct);
+    var t=cap.getVideoTracks()[0].clone();
+    if(wgPcApi()==='element'){await t.restrictTo(await RestrictionTarget.fromElement(el));}
+    else{await t.cropTo(await CropTarget.fromElement(el));}
     e.pcTrack=t;e.wv.srcObject=new MediaStream([t]);
     await e.wv.play();e.ok=true;
   }catch(x){
@@ -9442,7 +9480,7 @@ function wgPcWatch(){
     var has=(_BC.layout||[]).some(function(x){if(x.page!=='wg')return false;var w=wgParse((x.d||{}).u,false);return !!(w&&w.kind!=='vid');});
     if(!has){wgPcPromptHide();return;}
     if(wgPcSupported()){if(_BC.pcCap&&_BC.pcCap.active)wgPcPromptHide();else wgPcPromptShow();}
-    else if(!wgNat()&&!_BC.pcUnsupWarned){_BC.pcUnsupWarned=true;toast('Este navegador no permite capturar widgets para YouTube. En la PC usa Chrome o Edge actualizado.','info');}
+    else if(!wgNat()&&!_BC.pcUnsupWarned){_BC.pcUnsupWarned=true;toast('Este navegador no permite capturar widgets para YouTube. En la PC usa Chrome o Edge actualizado. ('+wgPcDiag()+')','info');}
   }catch(e){}
 }
 setInterval(wgPcWatch,2000);
