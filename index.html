@@ -9293,11 +9293,18 @@ function cmSegTick(){
   if(!act.length){bcMosPrune(_CMS.reg,{});return;}
   if(_CMS.st==='ready'&&!_CMS.busy){
     var sg=_CMS.srcs[act[_CMS.rr++%act.length]];
-    if(sg&&sg.v&&sg.v.videoWidth>0&&sg.v.readyState>=2){_CMS.busy=true;_CMS.cur=sg;
-      var fin=function(){_CMS.busy=false;};
+    if(sg&&sg.v&&sg.v.videoWidth>0&&sg.v.readyState>=2){_CMS.busy=true;_CMS.cur=sg;var t0=performance.now();
+      var fin=function(){_CMS.busy=false;var dd=performance.now()-t0;_CMS.dt=_CMS.dt?_CMS.dt*0.6+dd*0.4:dd;};
       try{var pr=_CMS.seg.send({image:sg.v});if(pr&&pr.then)pr.then(fin,fin);else fin();}catch(e){fin();}}
   }
-  if(_CMS.st!=='error')_CMS.tm=setTimeout(cmSegTick,_CMS.busy?40:70);
+  if(_CMS.st!=='error')_CMS.tm=setTimeout(cmSegTick,_CMS.busy?40:cmSegGap());
+}
+// El modelo de recorte (MediaPipe) corria sin descanso (~14 veces por segundo) y se llevaba la CPU/GPU que necesita el codificador: el envio caia a 9 fps y <1 Mbps.
+// Ahora usa como maximo ~1/4 del tiempo (espera 3 veces lo que tarda cada pasada, minimo 100 ms) y, si el envio ya va corto de cuadros, cede aun mas.
+function cmSegGap(){
+  var dt=_CMS.dt||40,dg=(_BC&&_BC.diag)||{},tg=0;try{tg=bcFps();}catch(e){}
+  var hard=!!(dg.fps&&tg&&dg.fps<tg*0.8);
+  return Math.round(Math.max(hard?220:100,Math.min(500,dt*(hard?6:3))));
 }
 function cmBgGrid(srcId){
   var ly=cmLayer(srcId),cur=(ly&&ly.d&&ly.d.bg)||'none';
