@@ -8792,7 +8792,8 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
     ctx.save();bcRR(ctx,x,y,w,h,Math.min(h*0.2,14));ctx.clip();
     ctx.fillStyle=bcXRgba(d.bg,d.ba==null?0.7:d.ba);ctx.fillRect(x,y,w,h);
     ctx.font='800 '+(h*0.62)+'px '+BCX_FONT;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillStyle=bcXHex(d.c,'#ffffff');
-    var tw=ctx.measureText(txt).width,off=((now-e.t0)/1000*sp)%(w+tw);
+    var twk=txt+'|'+Math.round(h);if(e._twk!==twk){e._tw=ctx.measureText(txt).width;e._twk=twk;}   // medir texto cada cuadro es caro: se mide una vez
+    var tw=e._tw,off=((now-e.t0)/1000*sp)%(w+tw);
     ctx.fillText(txt,x+w-off,y+h/2+1);
     ctx.restore();
   }else if(e.kind==='sc'){
@@ -8816,8 +8817,9 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
     ctx.textBaseline='middle';ctx.textAlign='left';
     if(ic){ctx.font=(h*0.5)+'px '+BCX_EMO;ctx.fillStyle='#fff';ctx.fillText(ic,x+pad,cy+bounce+1);iw=ctx.measureText(ic).width+pad*0.55;}
     var tx0=x+pad+iw,avail=Math.max(10,w-(tx0-x)-pad),f1=h*0.2,f2=h*0.36;
-    ctx.font='700 '+f1+'px '+BCX_FONT;var w1=ctx.measureText(t1).width;
-    ctx.font='800 '+f2+'px '+BCX_FONT;var w2=ctx.measureText(t2).width;
+    var sck=t1+'|'+t2+'|'+Math.round(h),w1,w2;
+    if(e._sck!==sck){ctx.font='700 '+f1+'px '+BCX_FONT;e._w1=ctx.measureText(t1).width;ctx.font='800 '+f2+'px '+BCX_FONT;e._w2=ctx.measureText(t2).width;e._sck=sck;}
+    w1=e._w1;w2=e._w2;
     var k=Math.min(1,avail/Math.max(w1,w2,1));
     if(t1&&t2){
       ctx.fillStyle='rgba(255,255,255,.92)';ctx.font='700 '+(f1*k)+'px '+BCX_FONT;ctx.fillText(t1,tx0,cy-h*0.16);
@@ -9125,13 +9127,25 @@ function vfDomFill(x,d){
   var v=document.createElement('video');v.setAttribute('playsinline','');v.muted=true;v.loop=!!d.lp;v.src=plUrl(d.k);v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';
   x.appendChild(v);if(!d.pa){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}
 }
+// Ritmo de cuadros: con la camara apagada (solo un video como grafico) los cuadros se dibujaban por temporizador y un video de 24/25 fps se muestreaba a destiempo
+// (unos cuadros se repetian y otros se saltaban: el espectador lo ve "a tirones"). Ahora se dibuja justo cuando el VIDEO entrega un cuadro nuevo.
+function bcVfPace(v){
+  if(!v.requestVideoFrameCallback)return;
+  var cb=function(){
+    if(!v.isConnected)return;   // la entrada se quito (bcCmpDrop saca el elemento)
+    var b=_BC.burn;
+    if(b&&b.on&&b.mode==='canvas'&&!v.paused){var n=performance.now();if(!b.vfcT||n-b.vfcT>=1000/bcFps()*0.85){b.vfcT=n;try{bcCmpDraw();}catch(e){}}}
+    try{v.requestVideoFrameCallback(cb);}catch(e){}
+  };
+  try{v.requestVideoFrameCallback(cb);}catch(e){}
+}
 function bcVfEntry(d){
   var e={kind:'vf',k:d.k,ok:false,err:false,wv:null,gn:null,rs:parseInt(d.rs)||0,skn:(d.sk&&d.sk.n)||0,t0:performance.now()},f=_PLY.files[d.k];
   if(!f){e.err=true;return e;}
   var v=document.createElement('video');v.setAttribute('playsinline','');v.loop=!!d.lp;v.preload='auto';
   v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
   v.onloadeddata=function(){e.ok=true;};v.onerror=function(){e.err=true;};
-  v.src=plUrl(d.k);document.body.appendChild(v);e.wv=v;
+  v.src=plUrl(d.k);document.body.appendChild(v);e.wv=v;bcVfPace(v);
   try{if(bcAmxEnsure()){if(_AMX.ctx.state==='suspended')_AMX.ctx.resume();var sc=_AMX.ctx.createMediaElementSource(v),g=_AMX.ctx.createGain();g.gain.value=d.mu?0:1;sc.connect(g);g.connect(_AMX.gv);e.gn=g;v._amx=1;}}catch(x){}
   if(!d.pa){var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}
   return e;
@@ -9877,7 +9891,8 @@ function bcAmxEnsure(){
     var AC=window.AudioContext||window.webkitAudioContext;if(!AC||!_BC.id||!_BC.pc)return false;
     var snd=_BC.pc.getSenders().filter(function(s){return s.track&&s.track.kind==='audio';})[0];
     if(!snd){toast('Tu transmisión no tiene micrófono: hace falta para mezclar música.','error');return false;}
-    var ctx=new AC(),dest=ctx.createMediaStreamDestination(),gm=ctx.createGain(),gv=ctx.createGain(),gmic=ctx.createGain();
+    var ctx;try{ctx=new AC({latencyHint:'playback',sampleRate:48000});}catch(e0){ctx=new AC();}   // buffer amplio (el audio no sale a tus bocinas, no hace falta baja latencia): menos cortes cuando la app va cargada
+    var dest=ctx.createMediaStreamDestination(),gm=ctx.createGain(),gv=ctx.createGain(),gmic=ctx.createGain();
     gm.connect(dest);gv.connect(dest);gmic.connect(dest);
     var mt=_BC.stream&&_BC.stream.getAudioTracks()[0];if(mt)ctx.createMediaStreamSource(new MediaStream([mt])).connect(gmic);
     gm.gain.value=_PLY.aud.vol/100;
@@ -10173,12 +10188,13 @@ async function ytRender(){
     +'<input type="hidden" id="yt-id" value="">'
     +'<div class="fg"><label class="fl">Título</label><input class="fi" id="yt-t" maxlength="100" placeholder="Ej: Final Liga 2026 · Tigres vs Leones"></div>'
     +'<div class="fg"><label class="fl">Descripción (opcional)</label><textarea class="fi" id="yt-d" rows="3" maxlength="4000" placeholder="Torneo, hora, patrocinadores…"></textarea></div>'
+    +'<div class="fg"><label class="fl">Etiquetas (opcional)</label><input class="fi" id="yt-tg" maxlength="500" placeholder="béisbol, pelota invernal, LIDOM, en vivo"><div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.4">Sepáralas con comas. Ayudan a que encuentren tu en vivo (YouTube admite unos 500 caracteres en total).</div></div>'
     +'<div class="fr c2"><div class="fg"><label class="fl">Fecha y hora</label><input class="fi" type="datetime-local" id="yt-w" value="'+ytDtLocal(d0)+'"></div>'
     +'<div class="fg"><label class="fl">Privacidad</label><select class="fi" id="yt-p">'+YT_PRIV+'</select></div></div>'
     +'<div class="fg"><label class="fl">Público: ¿es contenido para niños?</label><select class="fi" id="yt-k">'+YT_KIDS+'</select><div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.4">YouTube exige indicarlo. Si dices que sí, desactiva el chat en vivo y los comentarios.</div></div>'
     +'<div class="fg"><label class="fl">Miniatura (opcional)</label><input type="file" accept="image/*" id="yt-th" onchange="ytPickThumb(this)"><div id="yt-thpv" style="margin-top:6px"></div><div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.4">Se ajusta a 1280×720. YouTube solo permite miniaturas personalizadas en canales verificados (youtube.com/verify).</div></div>'
     +ytMonHtml('yt')
-    +'<div class="fg" id="yt-lfg"><label class="fl">Latencia</label><select class="fi" id="yt-l"><option value="low" selected>Baja (recomendada)</option><option value="ultraLow">Ultra baja (sin resolución 1080p)</option><option value="normal">Normal (más estable)</option></select></div>'
+    +'<div class="fg" id="yt-lfg"><label class="fl">Latencia</label><select class="fi" id="yt-l"><option value="low" selected>Baja (recomendada)</option><option value="ultraLow">Ultra baja (sin resolución 1080p)</option><option value="normal">Normal (más estable)</option></select><div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.4">Si tus espectadores ven trabas, usa <b>Normal</b>: da más colchón al video. Ultra baja es la más propensa a cortes. Solo se puede cambiar antes de que empiece el en vivo.</div></div>'
     +'<div style="display:flex;gap:8px"><button class="btn bp" id="yt-sv" style="flex:1" onclick="ytSaveForm()">Programar</button><button class="btn bs" id="yt-cx" style="display:none" onclick="ytRender()">Cancelar edición</button></div>'
     +'<div style="font-weight:700;margin:16px 0 6px">Próximas transmisiones</div><div id="yt-list"><div class="empty">Cargando…</div></div>';
   ytLoadList();ytMonCheck('yt');
@@ -10203,7 +10219,8 @@ function ytEdit(id){
   try{document.getElementById('yt-w').value=ytDtLocal(new Date(b.start));}catch(e){}
   document.getElementById('yt-p').value=b.privacy||'public';
   document.getElementById('yt-k').value=b.kids?'yes':'no';
-  document.getElementById('yt-lfg').style.display='none';
+  try{document.getElementById('yt-l').value=b.latency||'low';}catch(e){}try{document.getElementById('yt-tg').value=(b.tags||[]).join(', ');}catch(e){}
+  document.getElementById('yt-lfg').style.display=(b.status==='live'||b.status==='liveStarting')?'none':'';   // ya en vivo: la latencia no se puede cambiar
   document.getElementById('yt-ftl').textContent='Editar transmisión';document.getElementById('yt-sv').textContent='Guardar cambios';document.getElementById('yt-cx').style.display='';
   var box=document.getElementById('yt-body');if(box&&box.parentNode&&box.parentNode.scrollTo)box.parentNode.scrollTo(0,0);
 }
@@ -10214,10 +10231,11 @@ async function ytSaveForm(){
   var d=new Date(w);if(isNaN(d.getTime())){toast('Fecha no válida','error');return;}
   if(!id&&d.getTime()<Date.now()+60000){toast('Elige una fecha futura para programarla','error');return;}
   var btn=document.getElementById('yt-sv');if(btn)btn.disabled=true;
-  var r=await api('ytSave',{id:id,title:t,description:fv('yt-d')||'',startAt:d.toISOString(),privacy:fv('yt-p')||'public',kids:fv('yt-k')||'no',latency:fv('yt-l')||'low',mon:ytMonRead('yt')});
+  var r=await api('ytSave',{id:id,title:t,description:fv('yt-d')||'',startAt:d.toISOString(),privacy:fv('yt-p')||'public',kids:fv('yt-k')||'no',latency:(document.getElementById('yt-lfg')&&document.getElementById('yt-lfg').style.display==='none')?'':(fv('yt-l')||'low'),tags:fv('yt-tg')||'',mon:ytMonRead('yt')});
   if(btn)btn.disabled=false;
   if(!(r&&r.ok)){toast((r&&r.error)||'No se pudo guardar en YouTube','error');return;}
   toast(id?'Cambios guardados':'Transmisión programada en YouTube','success');
+  (r.warn||[]).forEach(function(m){toast(m,'info');});
   ytMonToast(r.mon);
   if(_YT.thumb){   // miniatura: si falla (canal sin verificar) la transmisión ya quedó creada
     var th=await api('ytThumb',{id:r.id,image:_YT.thumb});
@@ -10257,6 +10275,9 @@ function ytStartSectionHtml(){
     +'<div id="bc-ytnew" style="display:none;margin-top:8px"><div class="fr c2"><div class="fg"><label class="fl">Título en YouTube</label><input class="fi" id="bc-ytt" maxlength="100" placeholder="Vacío = Visitante vs Local"></div>'
     +'<div class="fg"><label class="fl">Privacidad</label><select class="fi" id="bc-ytp">'+YT_PRIV+'</select></div></div>'
     +'<div class="fg"><label class="fl">¿Es contenido para niños?</label><select class="fi" id="bc-ytk">'+YT_KIDS+'</select></div>'
+    +'<div class="fr c2"><div class="fg"><label class="fl">Latencia</label><select class="fi" id="bc-ytl"><option value="low" selected>Baja (recomendada)</option><option value="normal">Normal (más estable)</option><option value="ultraLow">Ultra baja</option></select></div>'
+    +'<div class="fg"><label class="fl">Etiquetas (opcional)</label><input class="fi" id="bc-ytg" maxlength="500" placeholder="béisbol, LIDOM, en vivo"></div></div>'
+    +'<div style="font-size:11px;color:var(--t3);margin:-4px 0 8px;line-height:1.4">Si tus espectadores ven trabas, usa latencia Normal. Etiquetas separadas por comas.</div>'
     +'<div class="fg"><label class="fl">Miniatura (opcional)</label><input type="file" accept="image/*" id="bc-ytth" onchange="ytPickThumb(this,\'bc-ytthpv\',\'thumbS\')"><div id="bc-ytthpv" style="margin-top:6px"></div><div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.4">Se ajusta a 1280×720. Solo canales verificados en YouTube.</div></div>'
     +ytMonHtml('bc-yt')+'</div>'
     +'<div style="font-size:11px;color:var(--t3);margin-top:4px;line-height:1.5" id="bc-ythint"></div></div>';
@@ -10534,6 +10555,20 @@ function bcCmpSync(){
 // La activa el perfil (Perfiles > Modulos > marca de agua). Se dibuja dentro del video, asi la ven los espectadores de la app y de YouTube;
 // va despues de todos los graficos e imagenes (nada la tapa) y no se puede apagar mientras el perfil la tenga.
 function bcWmDraw(ctx,cw,ch){
+  // Antes cada cuadro (30 por segundo) medía texto y dibujaba el rótulo con espaciado de letras; ahora se arma una vez por tamano y se copia.
+  var k=cw+'x'+ch,c=_BC.wmc,fok=false;try{fok=document.fonts.check('800 20px "Barlow Condensed"');}catch(e){}
+  if(c&&c.k===k){ctx.drawImage(c.c,c.x,c.y);return;}
+  if(fok){
+    var oc=document.createElement('canvas'),og=oc.getContext('2d');
+    var fs=Math.round(ch*0.045),pad=Math.round(fs*0.5),mg=Math.round(cw*0.02),fnt='800 '+fs+'px "Barlow Condensed","Arial Narrow",Impact,sans-serif',ls=Math.max(1,Math.round(fs*0.08))+'px';
+    og.font=fnt;try{og.letterSpacing=ls;}catch(e){}
+    var wa=og.measureText('VBS ').width,wb=og.measureText('POWER').width,w=Math.round(wa+wb+pad*2),h=Math.round(fs+pad*1.1);
+    oc.width=w;oc.height=h;og=oc.getContext('2d');og.font=fnt;try{og.letterSpacing=ls;}catch(e){}
+    og.textBaseline='middle';og.textAlign='left';
+    var r=Math.round(h*0.28);og.beginPath();og.moveTo(r,0);og.arcTo(w,0,w,h,r);og.arcTo(w,h,0,h,r);og.arcTo(0,h,0,0,r);og.arcTo(0,0,w,0,r);og.closePath();
+    og.fillStyle='rgba(0,0,0,.45)';og.fill();og.fillStyle='rgba(255,255,255,.96)';og.fillText('VBS ',pad,h/2+1);og.fillStyle='#f59e0b';og.fillText('POWER',pad+wa,h/2+1);
+    _BC.wmc={k:k,c:oc,x:cw-mg-w,y:ch-mg-h};ctx.drawImage(oc,cw-mg-w,ch-mg-h);return;
+  }
   var fs=Math.round(ch*0.045),pad=Math.round(fs*0.5),mg=Math.round(cw*0.02);
   ctx.save();
   ctx.font='800 '+fs+'px "Barlow Condensed","Arial Narrow",Impact,sans-serif';
@@ -10600,7 +10635,7 @@ function bcCmpDraw(){
     // el video de la camara cubre todo el lienzo: solo se pinta el fondo negro cuando NO se va a dibujar la camara (ahorra un relleno de pantalla completa por cuadro)
     if(_BC.mosaic||_BC.camOff||cmBaseHidden()||!(v&&v.videoWidth>0)){ctx.fillStyle='#000';ctx.fillRect(0,0,cw,ch);}
     if(_BC.mosaic){bcMosDraw(ctx,cw,ch,b);}   // mosaico al aire: todas las camaras
-    else if(_BC.camOff||cmBaseHidden()){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
+    else if(_BC.camOff||cmBaseHidden()){if(!b.bgg||b.bgk!==cw+'x'+ch){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');b.bgg=bg;b.bgk=cw+'x'+ch;}ctx.fillStyle=b.bgg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
     else if(v&&v.videoWidth>0){var dz=_BC.dz||1,sc=Math.max(cw/v.videoWidth,ch/v.videoHeight)*dz,dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}   // dz = zoom digital (pellizco) cuando la camara no tiene zoom propio
     (_BC.layout||[]).forEach(function(it){
       var e=b.items[it.id];if(!e)return;
@@ -10725,7 +10760,7 @@ function bcBurnSectionHtml(){
 async function bcYtGo(sel,opt){
   if(!_BC.id)return;
   _BC.yt={state:'starting'};bcYtRefreshUi();
-  var p={streamId:_BC.id};if(sel==='new')p.create={title:(opt&&opt.title)||'',privacy:(opt&&opt.privacy)||'public',kids:(opt&&opt.kids)||'no',mon:(opt&&opt.mon)||null};else p.broadcastId=sel;
+  var p={streamId:_BC.id};if(sel==='new')p.create={title:(opt&&opt.title)||'',privacy:(opt&&opt.privacy)||'public',kids:(opt&&opt.kids)||'no',latency:(opt&&opt.latency)||'low',tags:(opt&&opt.tags)||'',mon:(opt&&opt.mon)||null};else p.broadcastId=sel;
   var r=await api('ytStart',p);
   if(!_BC.id)return;
   if(r&&r.ok){
@@ -10796,7 +10831,7 @@ async function bcYtPanelFill(){
 }
 function bcYtStartNow(){
   var sel=fv('bc-yt');if(!sel){toast('Elige una transmisión de YouTube o "Crear una nueva ahora"','info');return;}
-  var o={title:(fv('bc-ytt')||'').trim(),privacy:fv('bc-ytp')||'public',kids:fv('bc-ytk')||'no',mon:ytMonRead('bc-yt'),thumb:_YT.thumbS||''};
+  var o={title:(fv('bc-ytt')||'').trim(),privacy:fv('bc-ytp')||'public',kids:fv('bc-ytk')||'no',latency:fv('bc-ytl')||'low',tags:fv('bc-ytg')||'',mon:ytMonRead('bc-yt'),thumb:_YT.thumbS||''};
   _BC.yt=null;cM();bcYtGo(sel,o);
 }
 async function bcYtStop(){
@@ -10946,12 +10981,35 @@ function bcFpsApplyTrack(){
   try{var b=_BC.burn;if(b&&b.on&&b.mode!=='canvas'&&b.track&&b.track.applyConstraints)b.track.applyConstraints({frameRate:{ideal:Math.min(f,30),max:Math.min(f,30)}}).catch(function(){});}catch(e){}
   return Promise.all(out).then(function(a){return a[0]||null;});
 }
+// ── RESOLUCION EN VIVO (480 / 720 / 1080), igual que los cuadros por segundo ──
+// Cambia el tamano del lienzo del video (y la camara) sin cortar la transmision; el codificador se reajusta solo y YouTube acepta el cambio (la entrada es "variable").
+function bcResHtml(){
+  var h=(_BC.dims&&_BC.dims[1])||720;
+  return'<div style="font-weight:700;font-size:13px;margin:14px 0 6px">&#128250; Resolución: <span style="color:var(--acc)">'+h+'p</span></div>'
+    +'<div style="display:flex;gap:6px">'+[480,720,1080].map(function(n){return'<button type="button" class="btn '+(n===h?'bp':'bs')+' bsm" style="flex:1" onclick="bcResSet('+n+')">'+n+'p'+(n===720?' &#9733;':'')+'</button>';}).join('')+'</div>'
+    +'<div style="font-size:11px;color:var(--t3);margin-top:6px;line-height:1.45">720p es lo normal. 1080p se ve mejor pero exige mucho más al equipo (calor, datos, y con gráficos dentro del video puede entrecortarse). 480p ayuda si la señal es mala. Al cambiarla el video se reajusta unos segundos.</div>';
+}
+async function bcResSet(h){
+  h=parseInt(h,10);var m={480:[854,480],720:[1280,720],1080:[1920,1080]}[h];
+  if(!_BC.id||!m||(_BC.dims&&_BC.dims[1]===h))return;
+  _BC.dims=m;
+  try{var tk=_BC.stream&&_BC.stream.getVideoTracks()[0],f=bcFps();if(tk&&tk.applyConstraints)await tk.applyConstraints({width:{ideal:m[0]},height:{ideal:m[1]},frameRate:{ideal:f,max:f}});}catch(e){}
+  var b=_BC.burn;
+  if(b&&b.on&&b.mode==='canvas'){   // el lienzo cambia de tamano y los graficos se vuelven a pedir al nuevo tamano
+    b.cw=m[0];b.ch=m[1];b.cv.width=m[0];b.cv.height=m[1];
+    try{bcCmpSync();Object.keys(b.items||{}).forEach(function(k){bcCmpTell(b.items[k],'cfg');});}catch(e){}
+  }
+  bcEncApply();
+  _BC.heat={n:0,ok:0,hot:false,last:0};
+  try{bcHeatUi();bcBurnPanelRefresh();bcFpsUi();}catch(e){}
+  toast('Resolución: '+h+'p. El video se reajusta unos segundos'+(h>=1080?' (1080p exige mucho al equipo: si se entrecorta, vuelve a 720p).':'.'),'success');
+}
 function bcFpsInner(){
   var f=bcFps();
   return'<div style="font-weight:700;font-size:13px;margin-bottom:6px">&#127902;&#65039; Cuadros por segundo: <span style="color:var(--acc)">'+f+'</span>'+(f<30?' <span style="font-size:11px;font-weight:400;color:var(--t3)">(reducido)</span>':'')+'</div>'
     +'<div style="display:flex;gap:6px;flex-wrap:wrap">'+BC_FPS_LIST.map(function(n){return'<button type="button" class="btn '+(n===f?'bp':'bs')+' bsm" style="flex:1;min-width:52px" onclick="bcFpsSet('+n+')">'+n+(n===30?' &#9733;':'')+'</button>';}).join('')+'</div>'
     +(f<30?'<button type="button" class="btn bp" style="width:100%;margin-top:8px" onclick="bcFpsSet(30)">&#8634; Volver a lo normal (30)</button>':'')
-    +'<div style="font-size:11px;color:var(--t3);margin-top:6px;line-height:1.45">30 es lo normal. Menos cuadros = el celular se calienta menos y gasta menos batería. Más cuadros = movimiento más fluido, pero más calor y más datos. 60 solo funciona si tu cámara y tu dispositivo lo permiten.</div>';
+    +'<div style="font-size:11px;color:var(--t3);margin-top:6px;line-height:1.45">30 es lo normal. Menos cuadros = el celular se calienta menos y gasta menos batería. Más cuadros = movimiento más fluido, pero más calor y más datos. 60 solo funciona si tu cámara y tu dispositivo lo permiten.</div>'+bcResHtml();
 }
 function bcFpsUi(){
   var f=bcFps();
@@ -10977,7 +11035,7 @@ async function bcFpsSet(n){
 }
 function bcFpsOpenM(){
   if(!_BC.id)return;
-  showM('<div class="mhd"><div class="mtl">&#127902;&#65039; Cuadros por segundo</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd"><div class="bc-fpsbox">'+bcFpsInner()+'</div>'
+  showM('<div class="mhd"><div class="mtl">&#127902;&#65039; Calidad del video</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd"><div class="bc-fpsbox">'+bcFpsInner()+'</div>'
     +'<button class="btn bs" style="width:100%;margin-top:12px" onclick="bcHeatTips()">&#128161; Consejos para que el celular no se caliente</button>'
     +'<button class="btn bs" style="width:100%;margin-top:8px" onclick="cM()">Cerrar</button></div>');
 }
@@ -11093,12 +11151,14 @@ async function bcStats(){
     _BC.lastB=bytes;_BC.lastT=now;_BC.kbps=kbps;
     var lim='',fps=0,fh=0;
     rep.forEach(function(r){if(r.type==='outbound-rtp'&&(r.kind==='video'||r.mediaType==='video')){lim=r.qualityLimitationReason||'';fps=Math.round(r.framesPerSecond||0);fh=r.frameHeight||0;}});
+    var loss=0,rtt=0,jit=0;
+    rep.forEach(function(r){if(r.type==='remote-inbound-rtp'&&(r.kind==='video'||r.mediaType==='video')){loss=Math.round((r.fractionLost||0)*100);rtt=Math.round((r.roundTripTime||0)*1000);jit=Math.round((r.jitter||0)*1000);}});
     try{bcHeatCheck(rep,fps);}catch(x){}
     try{bcAdapt(lim,fps,cs);}catch(x){}
     // OJO: un bitrate bajo NO es una falla de internet. WebRTC solo envia lo que el codificador produce: una escena quieta u oscura puede ir a 100-300 kbps
     // aunque la subida sea de 50 Mbps. "Sin envio" = no salen cuadros.
     var noFrames=(fd!=null&&fd<=0&&kbps!=null&&kbps<5);
-    _BC.diag={lim:lim,fps:fps,h:fh,kbps:kbps};
+    _BC.diag={lim:lim,fps:fps,h:fh,kbps:kbps,loss:loss,rtt:rtt,jit:jit};
     try{bcNoiseAdapt(kbps,fps,lim);}catch(x){}
     var e=document.getElementById('bcf-st');if(!e)return;
     if(cs==='connected'){
@@ -11125,12 +11185,12 @@ function bcAdapt(lim,fps,cs){
   }
 }
 // Cuadro de estado sobre la Pantalla (minimizada y maximizada): EN VIVO + Mbps + cuadros por segundo + calidad + tiempo. Solo se ve en la ventana: no entra en el video.
-function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');return m.length?' · '+m.join(' · '):'';}
+function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');if(dg.loss>=1)m.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)m.push(dg.rtt+' ms');return m.length?' · '+m.join(' · '):'';}
 function bcHudRefresh(){
   var h=document.getElementById('bcs-hud');if(!h)return;
   var st=document.getElementById('bcf-st'),t=st?String(st.textContent||'EN VIVO'):'EN VIVO',w=!!(st&&String(st.className||'').indexOf('bcf-warn')>=0),dg=_BC.diag||{},more=[],k=_BC.kbps;
   if(t==='EN VIVO'&&k!=null)t+=' · '+(k>=1000?(k/1000).toFixed(1)+' Mbps':k+' kbps');
-  if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');
+  if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');if(dg.loss>=1)more.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)more.push(dg.rtt+' ms');
   if(_BC.t0)more.push(lsDur((Date.now()-_BC.t0)/1000));
   h.className='bcs-hud'+(w?' warn':'');
   h.innerHTML='<span class="d"></span><b>'+nfEsc(t)+'</b>'+(more.length?'<small>'+more.join(' · ')+'</small>':'');
