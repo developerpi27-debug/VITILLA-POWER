@@ -263,6 +263,10 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .lsi-bg{position:absolute;top:-10px;left:-10px;width:22px;height:22px;border-radius:50%;border:none;background:var(--acc);color:#000;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}
 .lsi-mx{position:absolute;bottom:-10px;left:-10px;width:22px;height:22px;border-radius:50%;border:none;background:#3b82f6;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi-mx.on{background:#f59e0b;color:#000}
 .bcs-locked .lsi-rs,.bcs-locked .lsi-zm,.bcs-locked .lsi-bg,.bcs-locked .lsi-mx,.bcs-locked .lsi-x,.bcs-locked .lsi-cr{display:none!important}
+.lsi-cf{position:absolute;top:-10px;left:68px;width:22px;height:22px;border-radius:50%;border:none;background:#0ea5e9;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi.cap .lsi-cf{top:-24px}.bcs-locked .lsi-cf,.lsi.lkd .lsi-cf{display:none!important}
+.lsi-lk{position:absolute;top:-10px;left:42px;width:22px;height:22px;border-radius:50%;border:none;background:#475569;color:#fff;font-size:11px;cursor:pointer;z-index:2;line-height:1;padding:0}
+.lsi-lk::before{content:"\1F513"}.lsi.lkd .lsi-lk::before{content:"\1F512"}.lsi.lkd .lsi-lk{background:#f59e0b}.lsi.cap .lsi-lk{top:-24px}.bcs-locked .lsi-lk{display:none!important}
+.lsi.lkd .lsi-rs,.lsi.lkd .lsi-zm,.lsi.lkd .lsi-mx,.lsi.lkd .lsi-bg,.lsi.lkd .lsi-x,.lsi.lkd .lsi-cr{display:none!important}.lsi.lkd .lsi-bd{cursor:default}
 .lsi-cr{position:absolute;top:-10px;left:16px;width:22px;height:22px;border-radius:50%;border:none;background:#8b5cf6;color:#fff;font-size:12px;cursor:pointer;z-index:2;line-height:1;padding:0}.lsi.cap .lsi-cr{top:-24px;left:16px}
 .bcs-locked .lsi-bd{cursor:default}
 /* barra de adelantar/retroceder de los videos puestos en la transmision (solo en tu Pantalla) */
@@ -8514,7 +8518,7 @@ var TP_ITEMS=[
     {label:'&#128250; Marcador G.',sub:'Pizarra de transmision (inning, bases, outs, bateador, pitcher)',page:'overlay.html'},
     {label:'&#127942; Marcador S.',sub:'Marcador simple (torneo, equipos, carreras)',page:'scoreboard.html'},
     {label:'&#127916; Transmisi\u00f3n Completa (todo en uno)',sub:'Un solo HTML 1920x1080: pizarra de todas las entradas, lineups con foto de ambos equipos, bases, bolas/strikes/outs, bateador y pitcher, m\u00e1s una animaci\u00f3n al registrarse cada jugada (hit, out, ponche, home run...)',page:'transmision.html',w:1280,h:760,
-      copy:{key:'vp_transmision_colors',colors:['bg','hdr','ac','hl','title','t2','ball','strike','out'],flags:['transp','backdrop','lu','bat','pit','tint','anim'],strs:['scope','brand']}},
+      copy:{key:'vp_transmision_colors',colors:['bg','hdr','ac','hl','title','t2','ball','strike','out'],flags:['transp','backdrop','lu','bat','pit','tint','anim','nofx','noidle','simple'],strs:['scope','brand']}},
     {label:'&#128203; Lineups Visitante + Local',sub:'Alineaci\u00f3n de ambos equipos lado a lado, con foto de cada jugador y logo del equipo en el encabezado',page:'lineupduo.html',w:1060,h:840,
       copy:{key:'vp_lineupduo_colors',colors:['bg','hdr','title','pos','ord','name','avg','hl','text2'],flags:['transp','tint','showAvg'],strs:['statScope','zoom']}},
     {label:'&#128202; Pizarra (Linescore)',sub:'Marcador entrada por entrada con R/H/E y logos de ambos equipos',page:'pizarra.html'},
@@ -8599,6 +8603,62 @@ function lsQueryFor(cat){
 }
 // El fondo transparente u opaco lo decide cada grafico (q.transp, tomado de tu configuracion del Panel de Transmision y ajustable con el boton
 // ◐ del editor); sin valor, la pagina se ve como al abrirla sola.
+
+// ═══════════════ AJUSTES DE UN GRAFICO DESDE LA PANTALLA (colores, que mostrar, optimizacion) ═══════════════
+// Antes la configuracion de "Transmision Completa" solo se cambiaba desde el Panel de Transmision (su propio panel). Ahora cada grafico con ajustes tiene un boton &#9881;
+// en la Pantalla: lo que cambies aqui se guarda en ESE grafico (it.q), se ve al instante, y los espectadores y el video a YouTube lo reciben igual.
+var LS_CFG_LBL={bg:'Fondo de las tarjetas',hdr:'Encabezados',ac:'Color de acento',hl:'Resalte (bateador / carreras / bases)',title:'Textos principales',t2:'Textos secundarios',ball:'Bolas',strike:'Strikes',out:'Outs',pos:'Posición',ord:'Orden',name:'Nombre',avg:'AVG',text2:'Textos secundarios',
+  transp:'Fondo transparente',backdrop:'Fondo de estadio (degradado oscuro)',lu:'Lineups de ambos equipos',bat:'Bateador al plato',pit:'Pitcher en el montículo',tint:'Color de cada equipo en su lineup',anim:'Animación al registrarse una jugada',showAvg:'Mostrar AVG',
+  nofx:'Sin sombras, resplandores ni degradados',noidle:'Sin animaciones permanentes (punto EN VIVO, celda que parpadea)',simple:'Jugadas simples (sin destellos, partículas ni sacudida)'};
+var LS_CFG_OPT=['nofx','noidle','simple'];
+var LS_CFG_DEF={'transmision.html':{bg:'#0b1626',hdr:'#0f1e33',ac:'#f5a623',hl:'#f5a623',title:'#f4f7fb',t2:'#a9b7c9',ball:'#34d399',strike:'#f43f5e',out:'#fbbf24',transp:false,backdrop:false,lu:true,bat:true,pit:true,tint:true,anim:true,nofx:false,noidle:false,simple:false,scope:'season',brand:'VBS POWER'}};
+function lsCfgSpec(it){
+  try{var x=TP_ITEMS.filter(function(c){return c.page===it.page&&((c.extra&&c.extra.team)||'')===(it.team||'');})[0];return(x&&x.copy)||null;}catch(e){return null;}
+}
+function lsCfgVal(it,sp,k){
+  var q=it.q||{};if(q[k]!==undefined)return q[k];
+  var s={};try{s=JSON.parse(localStorage.getItem(sp.key)||'{}');}catch(e){}
+  if(s[k]!==undefined&&s[k]!=='')return(typeof s[k]==='boolean')?(s[k]?'1':'0'):String(s[k]).replace('#','');
+  var d=(LS_CFG_DEF[it.page]||{})[k];if(d===undefined)return null;
+  return(typeof d==='boolean')?(d?'1':'0'):String(d).replace('#','');
+}
+var _CFG={t:0};
+function lsCfgClose(){var p=document.getElementById('lscfg-pn');if(p)p.remove();}
+function lsCfgOpen(id){
+  var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
+  var sp=lsCfgSpec(it);if(!sp)return;lsCfgClose();
+  var p=document.createElement('div');p.id='lscfg-pn';
+  p.style.cssText='position:fixed;right:10px;top:10px;bottom:10px;width:min(94vw,330px);overflow-y:auto;z-index:10003;background:var(--bg2,#111827);color:var(--t1,#fff);border:1px solid var(--bd,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
+  ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){p.addEventListener(ev,function(e){e.stopPropagation();});});
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b>&#9881;&#65039; Configurar este gráfico</b><button type="button" onclick="lsCfgClose()" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer">&#10005;</button></div>'
+    +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Los cambios se ven al instante y son solo de este gráfico en esta transmisión.</div>';
+  var row=function(l,c){return'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0"><span style="flex:1">'+l+'</span>'+c+'</div>';};
+  if((sp.colors||[]).length){h+='<div style="font-weight:700;margin:8px 0 2px">Colores</div>';
+    sp.colors.forEach(function(k){var v=lsCfgVal(it,sp,k)||'000000';h+=row(nfEsc(LS_CFG_LBL[k]||k),'<input type="color" value="#'+nfEsc(v.replace('#','').slice(0,6))+'" style="width:38px;height:26px;border:0;padding:0;background:none;cursor:pointer" oninput="lsCfgSet(\''+id+'\',\''+k+'\',\'c\',this.value)">');});}
+  var fl=(sp.flags||[]).filter(function(k){return LS_CFG_OPT.indexOf(k)<0;}),op=(sp.flags||[]).filter(function(k){return LS_CFG_OPT.indexOf(k)>=0;});
+  var chk=function(k){var on=lsCfgVal(it,sp,k)==='1';return'<label style="display:flex;align-items:flex-start;gap:7px;margin:5px 0;line-height:1.3"><input type="checkbox" '+(on?'checked ':'')+'style="margin-top:1px" onchange="lsCfgSet(\''+id+'\',\''+k+'\',\'f\',this.checked)"> '+nfEsc(LS_CFG_LBL[k]||k)+'</label>';};
+  if(fl.length){h+='<div style="font-weight:700;margin:10px 0 2px">Qué mostrar</div>'+fl.map(chk).join('');}
+  if((sp.strs||[]).indexOf('scope')>=0){var sc=lsCfgVal(it,sp,'scope')||'season';h+=row('Stats mostrados','<select style="background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bd,#374151);border-radius:6px;padding:3px" onchange="lsCfgSet(\''+id+'\',\'scope\',\'s\',this.value)"><option value="season"'+(sc==='season'?' selected':'')+'>Temporada actual</option><option value="career"'+(sc==='career'?' selected':'')+'>De por vida</option></select>');}
+  if((sp.strs||[]).indexOf('brand')>=0){var br=lsCfgVal(it,sp,'brand')||'';h+=row('Marca / texto de las jugadas','<input type="text" maxlength="22" value="'+nfEsc(br)+'" style="width:130px;background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bd,#374151);border-radius:6px;padding:3px 6px;text-transform:uppercase" oninput="lsCfgSet(\''+id+'\',\'brand\',\'s\',this.value)">');}
+  if(op.length){h+='<div style="font-weight:700;margin:12px 0 2px">&#9889; Optimización</div><div style="color:var(--t2,#9ca3af);line-height:1.4;margin-bottom:2px">Actívalas si la transmisión se entrecorta o la PC va justa: casi no se nota y pesa mucho menos.</div>'+op.map(chk).join('')
+    +'<button type="button" class="btn bs bsm" style="width:100%;margin-top:6px" onclick="lsCfgAllOpt(\''+id+'\')">Activar las tres</button>';}
+  h+='<button type="button" class="btn bs bsm" style="width:100%;margin-top:10px" onclick="lsCfgReset(\''+id+'\')">Volver a mi configuración guardada</button>';
+  p.innerHTML=h;document.body.appendChild(p);
+}
+function lsCfgSet(id,k,type,val){
+  var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
+  var q=it.q=it.q||{};
+  if(type==='c')q[k]=String(val).replace('#','').slice(0,6);
+  else if(type==='f')q[k]=val?'1':'0';
+  else q[k]=String(val).slice(0,22);
+  clearTimeout(_CFG.t);_CFG.t=setTimeout(function(){try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();},350);   // se espera un poco: cada cambio recarga el grafico
+}
+function lsCfgAllOpt(id){LS_CFG_OPT.forEach(function(k){lsCfgSet(id,k,'f',true);});lsCfgOpen(id);}
+function lsCfgReset(id){
+  var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;var sp=lsCfgSpec(it);if(!sp)return;
+  var q=lsQueryFor({copy:sp});it.q=q;   // otra vez lo que tenias guardado en el Panel de Transmision
+  try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();lsCfgOpen(id);
+}
 function lsItemUrl(it,gid){
   var u=new URL(it.page,LS_BASE);
   u.searchParams.set('game',gid);
@@ -8619,6 +8679,7 @@ function lsItemH(it){
 function lsZoom(it){var z=parseFloat(it.zm);return(z>0)?Math.max(0.3,Math.min(4,z)):1;}
 function lsApplyItem(el,it,idx){
   var h=lsItemH(it),zm=lsZoom(it);
+  el.classList.toggle('lkd',!!it.lk);
   el.style.aspectRatio='';
   el.style.left=it.x+'%';el.style.top=it.y+'%';el.style.width=it.w+'%';el.style.height=h+'%';
   if(idx!=null)el.style.zIndex=String(idx+1);
@@ -8669,7 +8730,7 @@ function lsRenderItems(host,items,gid,edit){
     if(!el){
       el=document.createElement('div');el.className='lsi'+(edit?' lse':'');el.setAttribute('data-id',it.id);
       el.innerHTML='<div class="lsi-fr">'+(isX?'<div class="lsx"></div>':'<iframe scrolling="no" loading="lazy" referrerpolicy="no-referrer" allowtransparency="true" tabindex="-1"></iframe>')+'</div>'
-        +(edit?'<div class="lsi-bd"></div><button class="lsi-x" title="Quitar">&#10005;</button><button class="lsi-mx" title="Maximizar: cubrir toda la pantalla / volver a su tamaño">&#9974;</button>'+(it.page==='wg'?'<button class="lsi-cr" title="Recortar: mostrar solo una parte de la página">&#9986;</button>':'')+'<button class="lsi-bg" title="Fondo transparente / opaco">&#9680;</button><div class="lsi-zm"><button class="lsi-zo" title="Reducir el gráfico (mantén pulsado)">&#8722;</button><span class="lsi-zv" title="Doble clic: 100%">100%</span><button class="lsi-zi" title="Ampliar el gráfico (mantén pulsado)">+</button></div><div class="lsi-rs" title="Tamaño de la caja"></div>':'');
+        +(edit?'<div class="lsi-bd"></div><button class="lsi-x" title="Quitar">&#10005;</button><button class="lsi-mx" title="Maximizar: cubrir toda la pantalla / volver a su tamaño">&#9974;</button>'+(lsCfgSpec(it)?'<button class="lsi-cf" title="Configurar este gráfico: colores, qué mostrar y optimización">&#9881;&#65039;</button>':'')+'<button class="lsi-lk" title="Bloquear / desbloquear este gráfico"></button>'+(it.page==='wg'?'<button class="lsi-cr" title="Recortar: mostrar solo una parte de la página">&#9986;</button>':'')+'<button class="lsi-bg" title="Fondo transparente / opaco">&#9680;</button><div class="lsi-zm"><button class="lsi-zo" title="Reducir el gráfico (mantén pulsado)">&#8722;</button><span class="lsi-zv" title="Doble clic: 100%">100%</span><button class="lsi-zi" title="Ampliar el gráfico (mantén pulsado)">+</button></div><div class="lsi-rs" title="Tamaño de la caja"></div>':'');
       host.appendChild(el);
       if(edit)lsBindEdit(el,it);
       if(edit&&(it.page==='vf'||it.page==='pl'))lsSkAttach(el,it.id,it.page);
@@ -9562,6 +9623,18 @@ function wgPcPromptShow(){
 }
 function wgPcPromptHide(){var b=document.getElementById('wgpc-btn');if(b)b.remove();}
 // ═══════════════ RECORTAR UN WIDGET (mostrar solo una parte de la pagina) ═══════════════
+// ── MEMORIA DEL RECORTE POR URL ──
+// Cada vez que recortas un widget (o activas su modo compatible) se guarda con su URL; al ponerla de nuevo (desde "Mis widgets guardados" o pegándola) sale ya recortada.
+function wgCrLoad(){var a=[];try{a=JSON.parse(bcLsGet('vp_bc_wgcr')||'[]');}catch(e){}return Array.isArray(a)?a:[];}
+function wgCrGet(u){u=String(u||'').trim();return wgCrLoad().filter(function(x){return x.u===u;})[0]||null;}
+function wgCrHas(u){var m=wgCrGet(u);return !!(m&&m.cr&&m.cr.some(function(n){return n>0;}));}
+function wgCrSave(u,cr,px){
+  u=String(u||'').trim();if(!u)return;
+  var a=wgCrLoad().filter(function(x){return x.u!==u;}),has=!!(cr&&cr.some(function(n){return n>0;}));
+  if(has||px)a.unshift({u:u,cr:has?cr.slice(0,4):[0,0,0,0],px:px?1:0});
+  bcLsSet('vp_bc_wgcr',JSON.stringify(a.slice(0,40)));
+}
+function wgCrRemember(it){try{if(it&&it.page==='wg'&&it.d&&it.d.u)wgCrSave(it.d.u,wgCrop(it.d),it.d.px);}catch(e){}}
 function wgCropClose(){var p=document.getElementById('wgcrop-pn');if(p)p.remove();}
 function wgCropOpen(id){
   var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it||it.page!=='wg')return;
@@ -9570,7 +9643,7 @@ function wgCropOpen(id){
   p.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10003;width:min(92vw,360px);background:var(--bg2,#111827);color:var(--t1,#fff);border:1px solid var(--bd,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
   ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){p.addEventListener(ev,function(e){e.stopPropagation();});});
   p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>&#9986;&#65039; Recortar widget</b><button type="button" onclick="wgCropClose()" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer">&#10005;</button></div>'
-    +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Oculta lo que no te interesa: lo que queda se amplía y es lo que sale en tu Pantalla, en la app y en YouTube.</div>'
+    +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Oculta lo que no te interesa: lo que queda se amplía y es lo que sale en tu Pantalla, en la app y en YouTube. <b>Se recuerda para esta URL</b>: la próxima vez que la pongas saldrá igual.</div>'
     +nm.map(function(q,i){return'<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:62px">'+q+'</span><input type="range" min="0" max="80" step="1" value="'+c[i]+'" style="flex:1" oninput="wgCropSet(\''+id+'\','+i+',this.value)"><b id="wgcr-v'+i+'" style="width:34px;text-align:right">'+c[i]+'%</b></div>';}).join('')
     +'<label style="display:flex;align-items:center;gap:6px;margin-top:8px;line-height:1.3"><input type="checkbox" '+((it.d&&it.d.px)?'checked ':'')+'onchange="wgProxySet(\''+id+'\',this.checked)"> Modo compatible (actívalo si la página aparece en blanco)</label>'
     +'<div style="display:flex;gap:8px;margin-top:8px"><button type="button" class="btn" style="flex:1" onclick="wgCropReset(\''+id+'\')">Quitar recorte</button><button type="button" class="btn bp" style="flex:1" onclick="wgCropClose()">Listo</button></div>';
@@ -9581,12 +9654,13 @@ function wgCropSet(id,i,val){
   var d=it.d=it.d||{},c=wgCrop(d);c[i]=Math.max(0,Math.min(80,parseInt(val,10)||0));
   if(c[0]+c[2]>90){if(i===0)c[0]=90-c[2];else c[2]=90-c[0];}if(c[1]+c[3]>90){if(i===1)c[1]=90-c[3];else c[3]=90-c[1];}
   d.cr=c;if(!c.some(function(n){return n>0;}))delete d.cr;
+  wgCrRemember(it);
   for(var k=0;k<4;k++){var s=document.getElementById('wgcr-v'+k);if(s)s.textContent=c[k]+'%';}
   try{if(_BC.stageRedraw)_BC.stageRedraw();else bcBurnRedraw();}catch(e){}
   bcCommitLayout();
 }
-function wgCropReset(id){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;if(it.d)delete it.d.cr;try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();wgCropOpen(id);}
-function wgProxySet(id,on){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;var d=it.d=it.d||{};if(on)d.px=1;else delete d.px;try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();}
+function wgCropReset(id){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;if(it.d)delete it.d.cr;wgCrRemember(it);try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();wgCropOpen(id);}
+function wgProxySet(id,on){var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;var d=it.d=it.d||{};if(on)d.px=1;else delete d.px;wgCrRemember(it);try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();}
 
 function wgPcPromptCheck(){
   var items=(_BC.burn&&_BC.burn.items)||{},any=Object.keys(items).some(function(k){return items[k]&&items[k].pc;});
@@ -9664,6 +9738,11 @@ function wgOpenM(){
   wgList();wgInfo();
 }
 function wgInfo(){
+  wgInfo0();
+  var i=document.getElementById('wg-info'),u=((document.getElementById('wg-u')||{}).value||'').trim(),m=u&&wgCrGet(u);
+  if(i&&m){var px=document.getElementById('wg-px');if(px&&m.px)px.checked=true;if(wgCrHas(u))i.innerHTML+='<br>&#9986;&#65039; Esta URL tiene un <b>recorte guardado</b>: se aplicará sola.';}
+}
+function wgInfo0(){
   var i=document.getElementById('wg-info'),u=(document.getElementById('wg-u')||{}).value||'';if(!i)return;
   if(wgPcSupported()&&u.trim()&&wgParse(u.trim(),false)&&wgParse(u.trim(),false).kind!=='vid'){
     i.innerHTML='&#128421;&#65039; <b>En PC</b>: al ponerlo, el navegador te pide compartir <b>esta pestaña</b> (una vez por transmisión). Con eso el widget sale <b>dentro del video a YouTube</b>, como en OBS (sin su audio). Déjalo visible en tu Pantalla de transmisión y no lo tapes. Los espectadores de la app también lo ven.';
@@ -9679,7 +9758,7 @@ function wgInfo(){
 }
 function wgList(){
   var l=document.getElementById('wg-list');if(!l)return;var a=wgLoad();
-  l.innerHTML=a.length?a.map(function(w,i){return'<div class="xrow"><span class="xnm" onclick="wgUse('+i+')" title="'+nfEsc(w.u)+'"><b>'+nfEsc(w.n||'Sin nombre')+'</b> · '+nfEsc(w.u.replace(/^https:\/\/(www\.)?/,''))+'</span><button onclick="wgUse('+i+')">Usar</button><button onclick="wgDel('+i+')">&#10005;</button></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Aún no guardas ninguno.</div>';
+  l.innerHTML=a.length?a.map(function(w,i){return'<div class="xrow"><span class="xnm" onclick="wgUse('+i+')" title="'+nfEsc(w.u)+'"><b>'+nfEsc(w.n||'Sin nombre')+'</b>'+(wgCrHas(w.u)?' &#9986;&#65039;':'')+' · '+nfEsc(w.u.replace(/^https:\/\/(www\.)?/,''))+'</span><button onclick="wgUse('+i+')">Usar</button><button onclick="wgDel('+i+')">&#10005;</button></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Aún no guardas ninguno.</div>';
 }
 function wgUse(i){var w=wgLoad()[i];if(!w)return;document.getElementById('wg-u').value=w.u;document.getElementById('wg-n').value=w.n||'';wgInfo();}
 function wgDel(i){var a=wgLoad();a.splice(i,1);bcLsSet('vp_bc_wgs',JSON.stringify(a));wgList();}
@@ -9689,8 +9768,12 @@ function wgPut(){
   var a=wgLoad().filter(function(x){return x.u!==u;});a.unshift({u:u,n:nm});bcLsSet('vp_bc_wgs',JSON.stringify(a.slice(0,12)));
   var n=(_BC.layout||[]).filter(function(x){return x.page==='wg';}).length;
   var w0=wgParse(u,false),pcCap=(w0&&w0.kind!=='vid'&&wgPcSupported())?wgPcEnsure():null;   // PC: pide compartir la pestana (con el clic actual)
-  var pxOn=!!((document.getElementById('wg-px')||{}).checked);
-  if(bcXAdd('wg',pxOn?{u:u,n:nm,px:1}:{u:u,n:nm},{x:30+Math.min(n,4)*3,y:10+Math.min(n,4)*3,w:40,h:40})){cM();
+  var pxOn=!!((document.getElementById('wg-px')||{}).checked),mem=wgCrGet(u),d0={u:u,n:nm};
+  if(pxOn||(mem&&mem.px))d0.px=1;
+  if(mem&&mem.cr&&mem.cr.some(function(n){return n>0;}))d0.cr=mem.cr.slice(0,4);   // recorte guardado de esta URL
+  if(pxOn)wgCrSave(u,mem?mem.cr:[0,0,0,0],1);
+  if(bcXAdd('wg',d0,{x:30+Math.min(n,4)*3,y:10+Math.min(n,4)*3,w:40,h:40})){cM();
+    if(d0.cr)toast('Se aplicó el recorte que habías guardado para esta URL. Puedes ajustarlo con la tijera \u2702.','info');
     if(pcCap){
       pcCap.then(function(){
         if(!(_BC.burn&&_BC.burn.on)&&bcBurnSupported()){try{bcBurnStart();}catch(e){}}
@@ -12568,9 +12651,10 @@ function bcOpenStage(){
 // Asas de un grafico en el editor: mover (arrastrar), tamano (esquina: ancho y alto), fondo transparente/opaco y quitar
 function lsBindEdit(el,it0){
   function item(){return _BC.layout.filter(function(x){return x.id===it0.id;})[0];}
+  function L(){var i=item();return !!(_BC.lock||(i&&i.lk));}   // candado general o candado de ESTE grafico
   function stageRect(){return document.getElementById('bcs-stage').getBoundingClientRect();}
   function drag(e,mode){
-    if(_BC.lock){e.preventDefault();e.stopPropagation();return;}   // candado: no se mueve ni cambia de tamano
+    if(L()){e.preventDefault();e.stopPropagation();return;}   // candado: no se mueve ni cambia de tamano
     var it=item();if(!it)return;
     e.preventDefault();e.stopPropagation();
     var cap=e.currentTarget;try{cap.setPointerCapture(e.pointerId);}catch(x){}
@@ -12588,17 +12672,32 @@ function lsBindEdit(el,it0){
     function up(){cap.removeEventListener('pointermove',mv);cap.removeEventListener('pointerup',up);cap.removeEventListener('pointercancel',up);bcCommitLayout();}
     cap.addEventListener('pointermove',mv);cap.addEventListener('pointerup',up);cap.addEventListener('pointercancel',up);
   }
+  // Candado propio de cada grafico: bloquea mover, tamano, zoom, maximizar, recorte, fondo y quitar solo en este (los demas siguen libres)
+  var lkb=el.querySelector('.lsi-lk');
+  function lkUi(){var i=item();el.classList.toggle('lkd',!!(i&&i.lk));}
+  if(lkb){
+    ['pointerdown','mousedown','touchstart'].forEach(function(ev){lkb.addEventListener(ev,function(e){e.stopPropagation();});});
+    lkb.addEventListener('click',function(e){
+      e.stopPropagation();var i=item();if(!i)return;
+      if(i.lk)delete i.lk;else i.lk=1;
+      lkUi();bcCommitLayout();
+      toast(i.lk?'Gráfico bloqueado: no se mueve ni cambia de tamaño. Toca el candado para soltarlo.':'Gráfico desbloqueado.',i.lk?'success':'info');
+    });
+  }
+  lkUi();
+  var cfb=el.querySelector('.lsi-cf');
+  if(cfb){['pointerdown','mousedown','touchstart'].forEach(function(ev){cfb.addEventListener(ev,function(e){e.stopPropagation();});});cfb.addEventListener('click',function(e){e.stopPropagation();if(L())return;lsCfgOpen(it0.id);});}
   el.querySelector('.lsi-bd').addEventListener('pointerdown',function(e){drag(e,'move');});
   el.querySelector('.lsi-rs').addEventListener('pointerdown',function(e){drag(e,'size');});
   var crb=el.querySelector('.lsi-cr');
-  if(crb){['pointerdown','mousedown','touchstart'].forEach(function(ev){crb.addEventListener(ev,function(e){e.stopPropagation();});});crb.addEventListener('click',function(e){e.stopPropagation();if(_BC.lock)return;wgCropOpen(it0.id);});}
+  if(crb){['pointerdown','mousedown','touchstart'].forEach(function(ev){crb.addEventListener(ev,function(e){e.stopPropagation();});});crb.addEventListener('click',function(e){e.stopPropagation();if(L())return;wgCropOpen(it0.id);});}
   el.querySelector('.lsi-x').addEventListener('click',function(e){
-    e.stopPropagation();if(_BC.lock)return;_BC.layout=_BC.layout.filter(function(x){return x.id!==it0.id;});
+    e.stopPropagation();if(L())return;_BC.layout=_BC.layout.filter(function(x){return x.id!==it0.id;});
     if(_BC.stageRedraw)_BC.stageRedraw();bcCommitLayout();
   });
   // Zoom del grafico (no cambia la caja): pasos de ±8 %, se repite al mantener pulsado; doble clic en el % lo vuelve a 100 %
   function setZoom(next){
-    if(_BC.lock)return;
+    if(L())return;
     var it=item();if(!it)return;
     it.zm=Math.round(Math.max(0.3,Math.min(4,next))*100)/100;
     lsApplyItem(el,it);lsRescale(el.parentNode);
@@ -12606,7 +12705,7 @@ function lsBindEdit(el,it0){
   function holdZoom(btn,dir){
     btn.addEventListener('pointerdown',function(e){
       e.preventDefault();e.stopPropagation();
-      if(_BC.lock)return;
+      if(L())return;
       var it=item();if(!it)return;
       var tm;
       function step(){var i2=item();if(!i2)return;setZoom(lsZoom(i2)*(dir>0?1.08:1/1.08));}
@@ -12624,7 +12723,7 @@ function lsBindEdit(el,it0){
   function mxUi(){var i=item();mxb.classList.toggle('on',!!(i&&i._pm));}
   mxb.addEventListener('pointerdown',function(e){e.stopPropagation();});
   mxb.addEventListener('click',function(e){
-    e.stopPropagation();if(_BC.lock)return;var it=item();if(!it)return;
+    e.stopPropagation();if(L())return;var it=item();if(!it)return;
     if(it._pm){var p=it._pm;it.x=p.x;it.y=p.y;it.w=p.w;it.h=p.h;it.z=p.z;if(p.lw!=null){it.lw=p.lw;it.lh=p.lh;}else{delete it.lw;delete it.lh;}delete it._pm;}
     else{
       it._pm={x:it.x,y:it.y,w:it.w,h:lsItemH(it),z:it.z,lw:it.lw,lh:it.lh};
@@ -12635,7 +12734,7 @@ function lsBindEdit(el,it0){
   });
   mxUi();
   el.querySelector('.lsi-bg').addEventListener('click',function(e){
-    e.stopPropagation();if(_BC.lock)return;var it=item();if(!it)return;
+    e.stopPropagation();if(L())return;var it=item();if(!it)return;
     it.q=it.q||{};it.q.transp=(it.q.transp==='1')?'0':'1';
     toast(it.q.transp==='1'?'Fondo transparente':'Fondo opaco','info');
     if(_BC.stageRedraw)_BC.stageRedraw();bcCommitLayout();
