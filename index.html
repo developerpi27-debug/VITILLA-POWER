@@ -255,6 +255,10 @@ tr:hover td{background:rgba(255,255,255,.02);}tr:last-child td{border-bottom:non
 .lsi-fr{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;overflow:hidden}
 .lsi-fr iframe{width:100%;height:100%;border:0;background:transparent;pointer-events:none}
 .lsi.lse{outline:1.5px dashed rgba(245,166,35,.9)}
+/* Con widgets de la pestana en el video (PC), la captura recoge TODO lo que se ve encima: el marco amarillo y los botones solo aparecen en el grafico que tocas o señalas */
+.bcs-clean .lsi.lse:not(.hot){outline-color:transparent}
+.bcs-clean .lsi.lse:not(.hot) .lsi-x,.bcs-clean .lsi.lse:not(.hot) .lsi-mx,.bcs-clean .lsi.lse:not(.hot) .lsi-cf,.bcs-clean .lsi.lse:not(.hot) .lsi-lk,.bcs-clean .lsi.lse:not(.hot) .lsi-cr,.bcs-clean .lsi.lse:not(.hot) .lsi-bg,.bcs-clean .lsi.lse:not(.hot) .lsi-zm,.bcs-clean .lsi.lse:not(.hot) .lsi-rs,.bcs-clean .lsi.lse:not(.hot) .lsi-sk{visibility:hidden!important}
+.bcs.bcs-live.bcl-idle .bcl-top,.bcs.bcs-live.bcl-idle .bcl-bar{opacity:0;pointer-events:none;transition:opacity .25s}
 .lsi-bd{position:absolute;inset:0;cursor:move;touch-action:none}
 .lsi-x{position:absolute;top:-10px;right:-10px;width:22px;height:22px;border-radius:50%;border:none;background:#ef4444;color:#fff;font-size:11px;cursor:pointer;z-index:2}
 .lsi-zm{position:absolute;left:50%;top:3px;transform:translateX(-50%);display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.75);border-radius:14px;padding:1px 5px;z-index:3;touch-action:none}
@@ -8513,27 +8517,27 @@ function _ptCopyUrl(btn){
   try{navigator.clipboard.writeText(u.href).then(ok,fb);}catch(e){fb();}
 }
 var TP_ITEMS=[
-    {label:'&#9203; En Breve (Matchup)',sub:'Pantalla previa al juego: logos, nombres y record de la fase actual',page:'match.html'},
-    {label:'&#9878; Comparaciones',sub:'Numeros de por vida de ambos equipos: general, por fase y enfrentamiento directo',page:'comparacion.html'},
+    {label:'&#9203; En Breve (Matchup)',sub:'Pantalla previa al juego: logos, nombres y record de la fase actual',page:'match.html',copy:{key:'vp_match_colors',colors:['bg','hdr','team','rec','vs','sub'],flags:['transp'],strs:[]}},
+    {label:'&#9878; Comparaciones',sub:'Numeros de por vida de ambos equipos: general, por fase y enfrentamiento directo',page:'comparacion.html',copy:{key:'vp_comparacion_colors',colors:['bg','hdr','team','t1','t2','lbl'],flags:['transp'],strs:[]}},
     {label:'&#128250; Marcador G.',sub:'Pizarra de transmision (inning, bases, outs, bateador, pitcher)',page:'overlay.html'},
-    {label:'&#127942; Marcador S.',sub:'Marcador simple (torneo, equipos, carreras)',page:'scoreboard.html'},
+    {label:'&#127942; Marcador S.',sub:'Marcador simple (torneo, equipos, carreras)',page:'scoreboard.html',copy:{key:'vp_scoreboard_colors',colors:['hdr','subbg','t1','t2','score','tname','midtext','midbg'],flags:['transp'],strs:[]}},
     {label:'&#127916; Transmisi\u00f3n Completa (todo en uno)',sub:'Un solo HTML 1920x1080: pizarra de todas las entradas, lineups con foto de ambos equipos, bases, bolas/strikes/outs, bateador y pitcher, m\u00e1s una animaci\u00f3n al registrarse cada jugada (hit, out, ponche, home run...)',page:'transmision.html',w:1280,h:760,
       copy:{key:'vp_transmision_colors',colors:['bg','hdr','ac','hl','title','t2','ball','strike','out'],flags:['transp','backdrop','lu','bat','pit','tint','anim','nofx','noidle','simple'],strs:['scope','brand']}},
     {label:'&#128203; Lineups Visitante + Local',sub:'Alineaci\u00f3n de ambos equipos lado a lado, con foto de cada jugador y logo del equipo en el encabezado',page:'lineupduo.html',w:1060,h:840,
       copy:{key:'vp_lineupduo_colors',colors:['bg','hdr','title','pos','ord','name','avg','hl','text2'],flags:['transp','tint','showAvg'],strs:['statScope','zoom']}},
-    {label:'&#128202; Pizarra (Linescore)',sub:'Marcador entrada por entrada con R/H/E y logos de ambos equipos',page:'pizarra.html'},
-    {label:'&#127908; Bateador al Plato',sub:'Cintillo con foto, equipo y AVG/OPS/HR/RBI del bateador actual (sigue al equipo al bate)',page:'batter.html'},
-    {label:'&#128165; Cuadrangular',sub:'Aparece solo cuando el bateador anterior conecto un HR, con la cantidad actualizada',page:'cuadrangular.html'},
-    {label:'&#128201; Comparacion de Temporadas',sub:'Numeros del bateador actual: temporada anterior vs actual',page:'comparaciontemporada.html'},
-    {label:'&#128203; Lineup Visitante',sub:'Alineacion actual del equipo visitante',page:'lineup.html',extra:{team:'away'}},
-    {label:'&#128203; Lineup Local',sub:'Alineacion actual del equipo local',page:'lineup.html',extra:{team:'home'}},
-    {label:'&#9918; Defensa Visitante',sub:'Posiciones defensivas del equipo visitante',page:'defense.html',extra:{team:'away'}},
-    {label:'&#9918; Defensa Local',sub:'Posiciones defensivas del equipo local',page:'defense.html',extra:{team:'home'}},
-    {label:'&#9918; Pitcher Visitante',sub:'Foto y numeros (IP, EFE, K, BB, WHIP...) del pitcher actual visitante',page:'pitcher.html',extra:{team:'away'}},
-    {label:'&#9918; Pitcher Local',sub:'Foto y numeros (IP, EFE, K, BB, WHIP...) del pitcher actual local',page:'pitcher.html',extra:{team:'home'}},
-    {label:'&#9878; Comparacion de Pitcheo',sub:'Pitcher actual visitante vs local, lado a lado',page:'comparacionpitchers.html'},
-    {label:'&#128240; Marcador del Dia',sub:'Cintillo con los resultados de los demas juegos de hoy en este subtorneo',page:'marquee.html'},
-    {label:'&#128203; Tabla de Posiciones',sub:'Posiciones del subtorneo y la fase de este juego, con marca de clasificacion a playoffs/final',page:'standing.html'},
+    {label:'&#128202; Pizarra (Linescore)',sub:'Marcador entrada por entrada con R/H/E y logos de ambos equipos',page:'pizarra.html',copy:{key:'vp_pizarra_colors',colors:['bg','hdr','label','team','cell','hi'],flags:['transp'],strs:[]}},
+    {label:'&#127908; Bateador al Plato',sub:'Cintillo con foto, equipo y AVG/OPS/HR/RBI del bateador actual (sigue al equipo al bate)',page:'batter.html',copy:{key:'vp_batter_colors',colors:['bg','stripe','team','name','sub','statbg','statval','statlbl'],flags:['transp'],strs:['statScope']}},
+    {label:'&#128165; Cuadrangular',sub:'Aparece solo cuando el bateador anterior conecto un HR, con la cantidad actualizada',page:'cuadrangular.html',copy:{key:'vp_cuadrangular_colors',colors:['bg','accent','team','name','sub','numbg'],flags:['transp'],strs:['statScope']}},
+    {label:'&#128201; Comparacion de Temporadas',sub:'Numeros del bateador actual: temporada anterior vs actual',page:'comparaciontemporada.html',copy:{key:'vp_comparaciontemporada_colors',colors:['bg','hdr','prev','cur','lbl'],flags:['transp'],strs:[]}},
+    {label:'&#128203; Lineup Visitante',sub:'Alineacion actual del equipo visitante',page:'lineup.html',extra:{team:'away'},copy:{key:'vp_lineup_colors',colors:['bg','hdr','title','pos','ord','name','avg','text2'],flags:['transp'],strs:['statScope']}},
+    {label:'&#128203; Lineup Local',sub:'Alineacion actual del equipo local',page:'lineup.html',extra:{team:'home'},copy:{key:'vp_lineup_colors',colors:['bg','hdr','title','pos','ord','name','avg','text2'],flags:['transp'],strs:['statScope']}},
+    {label:'&#9918; Defensa Visitante',sub:'Posiciones defensivas del equipo visitante',page:'defense.html',extra:{team:'away'},copy:{key:'vp_defense_colors',colors:['field','hdr','title','sub','subtext','name'],flags:['transp'],strs:[]}},
+    {label:'&#9918; Defensa Local',sub:'Posiciones defensivas del equipo local',page:'defense.html',extra:{team:'home'},copy:{key:'vp_defense_colors',colors:['field','hdr','title','sub','subtext','name'],flags:['transp'],strs:[]}},
+    {label:'&#9918; Pitcher Visitante',sub:'Foto y numeros (IP, EFE, K, BB, WHIP...) del pitcher actual visitante',page:'pitcher.html',extra:{team:'away'},copy:{key:'vp_pitcher_colors',colors:['bg','hdr','title','titlebg','titletext','pname','lbl','val','text2'],flags:['transp'],strs:['statScope']}},
+    {label:'&#9918; Pitcher Local',sub:'Foto y numeros (IP, EFE, K, BB, WHIP...) del pitcher actual local',page:'pitcher.html',extra:{team:'home'},copy:{key:'vp_pitcher_colors',colors:['bg','hdr','title','titlebg','titletext','pname','lbl','val','text2'],flags:['transp'],strs:['statScope']}},
+    {label:'&#9878; Comparacion de Pitcheo',sub:'Pitcher actual visitante vs local, lado a lado',page:'comparacionpitchers.html',copy:{key:'vp_pitchercmp_colors',colors:['bg','hdr','title','titlebg','titletext','away','home','lbl','val','win','text2'],flags:['transp','highlight'],strs:['statScope']}},
+    {label:'&#128240; Marcador del Dia',sub:'Cintillo con los resultados de los demas juegos de hoy en este subtorneo',page:'marquee.html',copy:{key:'vp_marquee_colors',colors:['bg','lead','leadtext','team','score','sep','live','sched','final'],flags:['transp','includeSelf'],strs:['speed']}},
+    {label:'&#128203; Tabla de Posiciones',sub:'Posiciones del subtorneo y la fase de este juego, con marca de clasificacion a playoffs/final',page:'standing.html',copy:{key:'vp_standing_colors',colors:['bg','hdr','label','team','cell','hi'],flags:['transp'],strs:[]}},
     {label:'&#127916; Repeticion',sub:'Grafico animado de "REPETICION" para usar junto al Replay Buffer de tu software de transmision',page:'replay.html'}
   ];
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -8610,7 +8614,11 @@ function lsQueryFor(cat){
 var LS_CFG_LBL={bg:'Fondo de las tarjetas',hdr:'Encabezados',ac:'Color de acento',hl:'Resalte (bateador / carreras / bases)',title:'Textos principales',t2:'Textos secundarios',ball:'Bolas',strike:'Strikes',out:'Outs',pos:'Posición',ord:'Orden',name:'Nombre',avg:'AVG',text2:'Textos secundarios',
   transp:'Fondo transparente',backdrop:'Fondo de estadio (degradado oscuro)',lu:'Lineups de ambos equipos',bat:'Bateador al plato',pit:'Pitcher en el montículo',tint:'Color de cada equipo en su lineup',anim:'Animación al registrarse una jugada',showAvg:'Mostrar AVG',
   nofx:'Sin sombras, resplandores ni degradados',noidle:'Sin animaciones permanentes (punto EN VIVO, celda que parpadea)',simple:'Jugadas simples (sin destellos, partículas ni sacudida)'};
+var LS_CFG_LBL2={team:'Nombres de los equipos',label:'Etiquetas',cell:'Celdas',hi:'Resalte',sub:'Textos secundarios',rec:'Récord',vs:'"VS"',subbg:'Franja inferior',tname:'Nombres de equipos',midtext:'Texto central',midbg:'Fondo central',score:'Carreras',accent:'Acento',numbg:'Fondo del número',stripe:'Franja',statbg:'Fondo de las estadísticas',statval:'Valores',statlbl:'Etiquetas de las estadísticas',prev:'Temporada anterior',cur:'Temporada actual',lbl:'Etiquetas',field:'Campo',subtext:'Texto de la franja',titlebg:'Fondo del título',titletext:'Texto del título',pname:'Nombre del pitcher',val:'Valores',away:'Visitante',home:'Local',win:'Mejor valor',lead:'Etiqueta "EN VIVO HOY"',leadtext:'Texto de la etiqueta',sep:'Separadores',live:'Estado EN VIVO',sched:'Estado PROGRAMADO',final:'Estado FINAL',highlight:'Resaltar el mejor valor',includeSelf:'Incluir este mismo juego',speed:'Velocidad del cintillo'};
+var LS_CFG_PGL={'comparacion.html':{t1:'Equipo 1',t2:'Equipo 2'},'scoreboard.html':{t1:'Fondo del equipo 1',t2:'Fondo del equipo 2',hdr:'Encabezado'}};
+function lsCfgLbl(it,k){return((LS_CFG_PGL[it.page]||{})[k])||LS_CFG_LBL[k]||LS_CFG_LBL2[k]||k;}
 var LS_CFG_OPT=['nofx','noidle','simple'];
+var LS_CFG_PG_DEF={"match.html":{"bg":"#0b1220","hdr":"#f5a623","team":"#f4f7fb","rec":"#f5a623","vs":"#f5a623","sub":"#a9b7c9","transp":false},"comparacion.html":{"bg":"#0d1b2e","hdr":"#8a1f2b","team":"#f4f7fb","t1":"#f5a623","t2":"#5aa9ff","lbl":"#a9b7c9","transp":false},"scoreboard.html":{"hdr":"#8a1f2b","subbg":"#f2f2f2","t1":"#2a2f38","t2":"#8a1f2b","score":"#ffffff","tname":"#ffffff","midtext":"#f4f7fb","midbg":"#0d1b2e","transp":false},"pizarra.html":{"bg":"#0d1b2e","hdr":"#0f1e33","label":"#a9b7c9","team":"#f4f7fb","cell":"#f4f7fb","hi":"#f5a623","transp":false},"standing.html":{"bg":"#0d1b2e","hdr":"#0f1e33","label":"#a9b7c9","team":"#f4f7fb","cell":"#f4f7fb","hi":"#f5a623","transp":false},"batter.html":{"bg":"#0b1220","stripe":"#f5a623","team":"#f4f7fb","name":"#ffffff","sub":"#a9b7c9","statbg":"#111d30","statval":"#f5a623","statlbl":"#a9b7c9","transp":false,"statScope":"season"},"cuadrangular.html":{"bg":"#0b1220","accent":"#f5a623","team":"#f4f7fb","name":"#ffffff","sub":"#a9b7c9","numbg":"#111d30","transp":false,"statScope":"season"},"comparaciontemporada.html":{"bg":"#0d1b2e","hdr":"#1f8a4c","prev":"#a9b7c9","cur":"#f5a623","lbl":"#a9b7c9","transp":false},"lineup.html":{"bg":"#0d1b2e","hdr":"#0f1e33","title":"#f4f7fb","pos":"#f5a623","ord":"#a9b7c9","name":"#f4f7fb","avg":"#f5a623","text2":"#a9b7c9","transp":false,"statScope":"season"},"defense.html":{"field":"#c9cfd3","hdr":"#1f8a4c","title":"#ffffff","sub":"#d7c94a","subtext":"#2a2400","name":"#0f3b23","transp":false},"pitcher.html":{"bg":"#0d1b2e","hdr":"#0f1e33","title":"#f4f7fb","titlebg":"#050b14","titletext":"#a9b7c9","pname":"#f5a623","lbl":"#a9b7c9","val":"#f4f7fb","text2":"#a9b7c9","transp":false,"statScope":"season"},"comparacionpitchers.html":{"bg":"#0d1b2e","hdr":"#0f1e33","title":"#f4f7fb","titlebg":"#050b14","titletext":"#a9b7c9","away":"#f5a623","home":"#5ac8fa","lbl":"#a9b7c9","val":"#f4f7fb","win":"#4ade80","text2":"#a9b7c9","transp":false,"statScope":"season","highlight":true},"marquee.html":{"bg":"#0d1b2e","lead":"#f5a623","leadtext":"#1a1200","team":"#f4f7fb","score":"#f5a623","sep":"#a9b7c9","live":"#e0483e","sched":"#5aa9ff","final":"#4ade80","transp":false,"speed":70,"includeSelf":false}};   // valores originales de cada pagina (sus DEFAULTS)
 var LS_CFG_DEF={'transmision.html':{bg:'#0b1626',hdr:'#0f1e33',ac:'#f5a623',hl:'#f5a623',title:'#f4f7fb',t2:'#a9b7c9',ball:'#34d399',strike:'#f43f5e',out:'#fbbf24',transp:false,backdrop:false,lu:true,bat:true,pit:true,tint:true,anim:true,nofx:false,noidle:false,simple:false,scope:'season',brand:'VBS POWER'}};
 function lsCfgSpec(it){
   try{
@@ -8624,7 +8632,7 @@ function lsCfgVal(it,sp,k){
   var q=it.q||{};if(q[k]!==undefined)return q[k];
   var s={};try{s=JSON.parse(localStorage.getItem(sp.key)||'{}');}catch(e){}
   if(s[k]!==undefined&&s[k]!=='')return(typeof s[k]==='boolean')?(s[k]?'1':'0'):String(s[k]).replace('#','');
-  var d=(LS_CFG_DEF[it.page]||{})[k];if(d===undefined)return null;
+  var d=(LS_CFG_DEF[it.page]||LS_CFG_PG_DEF[it.page]||{})[k];if(d===undefined)return null;
   return(typeof d==='boolean')?(d?'1':'0'):String(d).replace('#','');
 }
 var _CFG={t:0};
@@ -8642,11 +8650,17 @@ function lsCfgOpen(id){
   if((sp.flags||[]).indexOf('transp')<0){var trv=(it.q&&it.q.transp!=null)?String(it.q.transp):'';
     h+=row('Fondo del gráfico','<select style="'+selS+'" onchange="lsCfgSet(\''+id+'\',\'transp\',\'t\',this.value)"><option value=""'+(trv===''?' selected':'')+'>Automático</option><option value="1"'+(trv==='1'?' selected':'')+'>Transparente</option><option value="0"'+(trv==='0'?' selected':'')+'>Con fondo</option></select>');}
   if((sp.colors||[]).length){h+='<div style="font-weight:700;margin:8px 0 2px">Colores</div>';
-    sp.colors.forEach(function(k){var v=lsCfgVal(it,sp,k)||'000000';h+=row(nfEsc(LS_CFG_LBL[k]||k),'<input type="color" value="#'+nfEsc(v.replace('#','').slice(0,6))+'" style="width:38px;height:26px;border:0;padding:0;background:none;cursor:pointer" oninput="lsCfgSet(\''+id+'\',\''+k+'\',\'c\',this.value)">');});}
+    sp.colors.forEach(function(k){var v=lsCfgVal(it,sp,k)||'000000';h+=row(nfEsc(lsCfgLbl(it,k)),'<input type="color" value="#'+nfEsc(v.replace('#','').slice(0,6))+'" style="width:38px;height:26px;border:0;padding:0;background:none;cursor:pointer" oninput="lsCfgSet(\''+id+'\',\''+k+'\',\'c\',this.value)">');});}
   var fl=(sp.flags||[]).filter(function(k){return LS_CFG_OPT.indexOf(k)<0;}),op=(sp.flags||[]).filter(function(k){return LS_CFG_OPT.indexOf(k)>=0;});
-  var chk=function(k){var on=lsCfgVal(it,sp,k)==='1';return'<label style="display:flex;align-items:flex-start;gap:7px;margin:5px 0;line-height:1.3"><input type="checkbox" '+(on?'checked ':'')+'style="margin-top:1px" onchange="lsCfgSet(\''+id+'\',\''+k+'\',\'f\',this.checked)"> '+nfEsc(LS_CFG_LBL[k]||k)+'</label>';};
+  var chk=function(k){var on=lsCfgVal(it,sp,k)==='1';return'<label style="display:flex;align-items:flex-start;gap:7px;margin:5px 0;line-height:1.3"><input type="checkbox" '+(on?'checked ':'')+'style="margin-top:1px" onchange="lsCfgSet(\''+id+'\',\''+k+'\',\'f\',this.checked)"> '+nfEsc(lsCfgLbl(it,k))+'</label>';};
   if(fl.length){h+='<div style="font-weight:700;margin:10px 0 2px">Qué mostrar</div>'+fl.map(chk).join('');}
-  if((sp.strs||[]).indexOf('scope')>=0){var sc=lsCfgVal(it,sp,'scope')||'season';h+=row('Stats mostrados','<select style="background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bd,#374151);border-radius:6px;padding:3px" onchange="lsCfgSet(\''+id+'\',\'scope\',\'s\',this.value)"><option value="season"'+(sc==='season'?' selected':'')+'>Temporada actual</option><option value="career"'+(sc==='career'?' selected':'')+'>De por vida</option></select>');}
+  ['scope','statScope'].forEach(function(sk){
+    if((sp.strs||[]).indexOf(sk)<0)return;
+    var sc=lsCfgVal(it,sp,sk)||'season';
+    h+=row('Estadísticas mostradas','<select style="'+selS+'" onchange="lsCfgSet(\''+id+'\',\''+sk+'\',\'s\',this.value)"><option value="season"'+(sc==='season'?' selected':'')+'>Temporada actual</option><option value="career"'+(sc==='career'?' selected':'')+'>De por vida</option></select>');
+  });
+  if((sp.strs||[]).indexOf('speed')>=0){var spd=lsCfgVal(it,sp,'speed')||'70';
+    h+=row(nfEsc(lsCfgLbl(it,'speed'))+' <small style="color:var(--t3,#6b7280)">(px/seg)</small>','<input type="number" min="10" max="300" step="5" value="'+nfEsc(spd)+'" style="width:70px;'+selS+'" oninput="lsCfgSet(\''+id+'\',\'speed\',\'n\',this.value)">');}
   if((sp.strs||[]).indexOf('brand')>=0){var br=lsCfgVal(it,sp,'brand')||'';h+=row('Marca / texto de las jugadas','<input type="text" maxlength="22" value="'+nfEsc(br)+'" style="width:130px;background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bd,#374151);border-radius:6px;padding:3px 6px;text-transform:uppercase" oninput="lsCfgSet(\''+id+'\',\'brand\',\'s\',this.value)">');}
   {h+='<div style="font-weight:700;margin:12px 0 2px">&#9889; Optimización</div><div style="color:var(--t2,#9ca3af);line-height:1.4;margin-bottom:2px">Si la transmisión se entrecorta o la PC va justa, usa estas opciones: casi no se nota y pesa mucho menos.</div>'+op.map(chk).join('')
     +(op.length?'<button type="button" class="btn bs bsm" style="width:100%;margin-top:6px" onclick="lsCfgAllOpt(\''+id+'\')">Activar las tres</button>':'')
@@ -8660,6 +8674,7 @@ function lsCfgSet(id,k,type,val){
   if(type==='c')q[k]=String(val).replace('#','').slice(0,6);
   else if(type==='f')q[k]=val?'1':'0';
   else if(type==='t'){if(val==='')delete q[k];else q[k]=String(val);}
+  else if(type==='n'){var nv=parseInt(val,10);if(nv>0)q[k]=String(Math.min(999,nv));else delete q[k];}
   else q[k]=String(val).slice(0,22);
   clearTimeout(_CFG.t);_CFG.t=setTimeout(function(){try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();},350);   // se espera un poco: cada cambio recarga el grafico
 }
@@ -9526,8 +9541,10 @@ function bcCapDirty(r){
   if(!r)return false;
   var hit=function(q){return q&&q.width>0&&r.right>q.left&&r.left<q.right&&r.bottom>q.top&&r.top<q.bottom;};
   if(document.getElementById('mo'))return true;   // ventana abierta: oscurece toda la pantalla
-  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn,#wgcrop-pn,#lscfg-pn');
+  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn,#wgcrop-pn,#lscfg-pn,#bcs-chat,.bcs.bcs-live:not(.bcl-idle) .bcl-top,.bcs.bcs-live:not(.bcl-idle) .bcl-bar');
   for(var i=0;i<els.length;i++){if(hit(els[i].getBoundingClientRect()))return true;}
+  var hs=document.querySelectorAll('.bcs-clean .lsi.lse.hot');   // el grafico que estas tocando muestra su marco y botones
+  for(i=0;i<hs.length;i++){var hr=hs[i].getBoundingClientRect();if(Math.abs(hr.left-r.left)<4&&Math.abs(hr.top-r.top)<4&&Math.abs(hr.right-r.right)<4&&Math.abs(hr.bottom-r.bottom)<4)continue;if(hit(hr))return true;}
   var f=document.getElementById('bc-float');
   if(f&&f.offsetParent!==null&&!f.classList.contains('bcf-mini')&&hit(f.getBoundingClientRect()))return true;
   return false;
@@ -10591,8 +10608,15 @@ function bcCmpDrop(e){
   if(e.tm){try{clearInterval(e.tm);e.tm=0;if(window.AndroidWidget&&!e.pc)AndroidWidget.release(e.key);}catch(x){}}
   if(e.pcTrack){try{e.pcTrack.stop();}catch(x){}e.pcTrack=null;}
   if(e.pc)setTimeout(wgPcPromptCheck,60);
-  try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}
+  try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}try{if(e.sc&&e.sc.bmp&&e.sc.bmp.close)e.sc.bmp.close();}catch(x){}
   if(e.fr){try{bcCmpTell(e,'stop');}catch(x){}try{e.fr.onload=null;e.fr.src='about:blank';e.fr.remove();}catch(x){}}
+}
+// Cinta que se desplaza (Marcador del Dia): se dibuja aqui, a cada cuadro del video, a partir de UNA foto de la cinta entera
+function bcScDraw(ctx,e,x,y,w,h){
+  var s=e.sc,kx=w/(e.w||1),ky=h/(e.h||1),el=s.run?(Date.now()-s.t)/1000:0;
+  var off=(((s.phase*s.dur+el)%s.dur)/s.dur)*s.dist,sx=off*s.prs,sw=Math.min(s.w*s.prs,s.bmp.width-sx);
+  if(!(sw>0)||!(s.w>0)||!(s.h>0))return;
+  try{ctx.drawImage(s.bmp,sx,0,sw,s.bmp.height,x+s.x*kx,y+s.y*ky,s.w*kx*(sw/(s.w*s.prs)),s.h*ky);}catch(err){}
 }
 function bcCmpMsg(ev){
   var b=_BC.burn,d=ev.data;
@@ -10604,6 +10628,11 @@ function bcCmpMsg(ev){
   else if(d.t==='frame'&&d.bmp){
     var old=ent.bmp;ent.bmp=d.bmp;ent.n=(ent.n||0)+1;ent.err='';
     try{if(old&&old.close)old.close();}catch(x){}
+    if(d.sc){   // cinta que se desplaza: la foto de la cinta solo llega cuando cambia su contenido; se conserva la anterior
+      var os=ent.sc,sbm=d.sc.bmp||(os&&os.bmp)||null;
+      if(d.sc.bmp&&os&&os.bmp&&os.bmp!==d.sc.bmp){try{os.bmp.close();}catch(x){}}
+      ent.sc={bmp:sbm,dist:d.sc.dist,dur:d.sc.dur,phase:d.sc.phase,t:d.sc.t,run:d.sc.run,x:d.sc.x,y:d.sc.y,w:d.sc.w,h:d.sc.h,prs:d.sc.prs};
+    }else if(ent.sc){try{if(ent.sc.bmp)ent.sc.bmp.close();}catch(x){}ent.sc=null;}
   }
   else if(d.t==='err'){ent.err=String(d.msg||'error').slice(0,120);}
 }
@@ -10741,7 +10770,7 @@ function bcCmpDraw(){
       if(e.kind==='mq'||e.kind==='sc'||e.kind==='pl'||e.kind==='wg'||e.kind==='vf'||e.kind==='cm'||e.kind==='ch'){bcXDraw(ctx,e,it,x,y,w,h,_t,cw);return;}
       if(e.kind==='img'){
         if(e.ok&&e.img.naturalWidth>0){var k=Math.min(w/e.img.naturalWidth,h/e.img.naturalHeight),iw=e.img.naturalWidth*k,ih=e.img.naturalHeight*k;ctx.drawImage(e.img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}   // completa, sin deformarse (como en la Pantalla)
-      }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);}
+      }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);if(e.sc&&e.sc.bmp)bcScDraw(ctx,e,x,y,w,h);}
     });
     if(_BC.wm)bcWmDraw(ctx,cw,ch);   // marca de agua SIEMPRE al final: ningun grafico ni imagen la tapa
     b.fl=(b.fl||0)+1;ctx.fillStyle='rgb('+((b.fl%6)*2)+','+((b.fl%6)*2)+','+((b.fl%6)*2)+')';ctx.fillRect(0,ch-2,2,2);
@@ -11283,6 +11312,19 @@ function bcAdapt(lim,fps,cs){
   }
 }
 // Cuadro de estado sobre la Pantalla (minimizada y maximizada): EN VIVO + Mbps + cuadros por segundo + calidad + tiempo. Solo se ve en la ventana: no entra en el video.
+// ── Interfaz limpia en el video: si hay widgets capturados de la pestana (PC), nada de la interfaz debe quedar sobre ellos ──
+function bcCleanSync(){
+  var st=document.getElementById('bc-stage');if(!st)return;
+  var on=!!(_BC.layout&&_BC.layout.some(function(x){return x.page==='wg';})&&wgPcSupported());
+  st.classList.toggle('bcs-clean',on);if(!on)st.classList.remove('bcl-idle');
+}
+var _idleT=0;
+function bcIdleBump(){
+  var st=document.getElementById('bc-stage');if(!st)return;
+  st.classList.remove('bcl-idle');clearTimeout(_idleT);
+  _idleT=setTimeout(function(){var s=document.getElementById('bc-stage');if(s&&s.classList.contains('bcs-clean')&&s.classList.contains('bcs-live'))s.classList.add('bcl-idle');},3000);   // maximizada: los botones se esconden solos si no los usas
+}
+['mousemove','pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,bcIdleBump,{passive:true,capture:true});});
 function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');if(dg.loss>=1)m.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)m.push(dg.rtt+' ms');return m.length?' · '+m.join(' · '):'';}
 function bcHudRefresh(){
   var h=document.getElementById('bcs-hud');if(!h)return;
@@ -11290,6 +11332,10 @@ function bcHudRefresh(){
   if(t==='EN VIVO'&&k!=null)t+=' · '+(k>=1000?(k/1000).toFixed(1)+' Mbps':k+' kbps');
   if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');if(dg.loss>=1)more.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)more.push(dg.rtt+' ms');
   if(_BC.t0)more.push(lsDur((Date.now()-_BC.t0)/1000));
+  try{bcCleanSync();}catch(e){}
+  var hide=false;   // el indicador nunca debe quedar encima de un widget capturado
+  try{var st0=document.getElementById('bc-stage');if(st0&&st0.classList.contains('bcs-clean')){var hr0=h.getBoundingClientRect();(_BC.layout||[]).forEach(function(x){if(x.page!=='wg')return;var f=document.querySelector('.lsi.lse[data-id="'+x.id+'"] .lsi-fr');if(f){var q=f.getBoundingClientRect();if(q.width>0&&hr0.right>q.left&&hr0.left<q.right&&hr0.bottom>q.top&&hr0.top<q.bottom)hide=true;}});}}catch(e){}
+  h.style.visibility=hide?'hidden':'';
   h.className='bcs-hud'+(w?' warn':'');
   h.innerHTML='<span class="d"></span><b>'+nfEsc(t)+'</b>'+(more.length?'<small>'+more.join(' · ')+'</small>':'');
 }
@@ -12700,6 +12746,12 @@ function lsBindEdit(el,it0){
     });
   }
   lkUi();
+  // "caliente" = el grafico que estas señalando o tocando (muestra su marco y botones; si hay widgets en el video, esos pixeles se congelan mientras tanto)
+  var hotT=0;
+  function hotSet(on,ms){clearTimeout(hotT);if(on){el.classList.add('hot');if(ms)hotT=setTimeout(function(){el.classList.remove('hot');},ms);}else hotT=setTimeout(function(){el.classList.remove('hot');},300);}
+  el.addEventListener('pointerenter',function(){hotSet(true);});
+  el.addEventListener('pointerleave',function(){hotSet(false);});
+  el.addEventListener('pointerdown',function(){hotSet(true,4000);},true);
   var cfb=el.querySelector('.lsi-cf');
   if(cfb){['pointerdown','mousedown','touchstart'].forEach(function(ev){cfb.addEventListener(ev,function(e){e.stopPropagation();});});cfb.addEventListener('click',function(e){e.stopPropagation();if(L())return;lsCfgOpen(it0.id);});}
   el.querySelector('.lsi-bd').addEventListener('pointerdown',function(e){drag(e,'move');});

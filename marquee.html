@@ -231,7 +231,7 @@ function buildTrack(games,forceRestart){
   var track=document.getElementById('track');
   if(!list.length){
     track.classList.remove('paused');
-    track.style.animation='none';
+    track.style.animation='none';window.__vpScroll=null;
     track.innerHTML='<div class="mq-chip" style="border-right:none;color:var(--ov-sep);font-size:12.5px;font-weight:700">&#9918; No hay otros juegos programados hoy en este subtorneo</div>';
     return;
   }
@@ -243,6 +243,8 @@ function buildTrack(games,forceRestart){
     var full=track.scrollWidth/2;
     var dur=Math.max(6,full/Math.max(10,SET.speed));
     track.style.setProperty('--mq-dist',(-full)+'px');
+    // Le dice al video de la transmision como se mueve la cinta (la app la desplaza ella misma, suave): distancia en px y segundos por vuelta
+    window.__vpScroll={sel:'#track',wrap:'#track-wrap',dist:full,dur:dur};
     track.style.animation='mq-scroll '+dur+'s linear infinite';
   });
 }
