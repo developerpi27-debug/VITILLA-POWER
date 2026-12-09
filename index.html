@@ -8646,12 +8646,12 @@ function lsCfgOpen(id){
   var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;
   var sp=lsCfgSpec(it);if(!sp)return;lsCfgClose();
   var p=document.createElement('div');p.id='lscfg-pn';
-  p.style.cssText='position:fixed;right:10px;top:10px;bottom:10px;width:min(94vw,330px);overflow-y:auto;z-index:10003;background:var(--bg2,#111827);color:var(--t1,#fff);border:1px solid var(--bd,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
+  p.style.cssText='position:fixed;right:10px;top:10px;bottom:10px;width:min(94vw,330px);overflow-y:auto;z-index:10003;background:var(--bg2,#111827);color:var(--txt,#fff);border:1px solid var(--bdr2,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
   ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){p.addEventListener(ev,function(e){e.stopPropagation();});});
   var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b>&#9881;&#65039; Configurar este gráfico</b><button type="button" onclick="lsCfgClose()" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer">&#10005;</button></div>'
     +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Los cambios se ven al instante y son solo de este gráfico en esta transmisión.</div>';
   var row=function(l,c){return'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0"><span style="flex:1">'+l+'</span>'+c+'</div>';};
-  var selS='background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bd,#374151);border-radius:6px;padding:3px';
+  var selS='background:var(--bg3,#1f2937);color:inherit;border:1px solid var(--bdr2,#374151);border-radius:6px;padding:3px';
   if((sp.flags||[]).indexOf('transp')<0&&!LS_CFG_NOBG[it.page]){var trv=(it.q&&it.q.transp!=null)?String(it.q.transp):'';
     h+=row('Fondo del gráfico','<select style="'+selS+'" onchange="lsCfgSet(\''+id+'\',\'transp\',\'t\',this.value)"><option value=""'+(trv===''?' selected':'')+'>Automático</option><option value="1"'+(trv==='1'?' selected':'')+'>Transparente</option><option value="0"'+(trv==='0'?' selected':'')+'>Con fondo</option></select>');}
   if((sp.colors||[]).length){h+='<div style="font-weight:700;margin:8px 0 2px">Colores</div>';
@@ -9217,7 +9217,7 @@ function vfDomFill(x,d){
       if(!b2||!b2.on||b2.mode!=='canvas'){x._sig='';try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}return;}   // se apago el compositor: se vuelve al video normal
       var en=b2.items&&b2.items[iid],wv=en&&en.wv;
       if(wv&&wv.readyState>=2&&wv.videoWidth>0){var hh=Math.round(480*wv.videoHeight/wv.videoWidth);if(hh>0&&cnv.height!==hh)cnv.height=hh;try{cc.drawImage(wv,0,0,cnv.width,cnv.height);}catch(e){}}
-      setTimeout(paint,66);
+      setTimeout(paint,100);
     })();
     return;
   }
@@ -9547,7 +9547,7 @@ function bcCapDirty(r){
   if(!r)return false;
   var hit=function(q){return q&&q.width>0&&r.right>q.left&&r.left<q.right&&r.bottom>q.top&&r.top<q.bottom;};
   if(document.getElementById('mo'))return true;   // ventana abierta: oscurece toda la pantalla
-  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn,#wgcrop-pn,#lscfg-pn,#bcs-chat,.bcs.bcs-live:not(.bcl-idle) .bcl-top,.bcs.bcs-live:not(.bcl-idle) .bcl-bar');
+  var els=document.querySelectorAll('#toast .ti,.bcs.bcs-live .bcs-tray.open,#bcz-badge,#wgpc-btn,#wgcrop-pn,#lscfg-pn,#bcs-chat');
   for(var i=0;i<els.length;i++){if(hit(els[i].getBoundingClientRect()))return true;}
   var hs=document.querySelectorAll('.bcs-clean .lsi.lse.hot');   // el grafico que estas tocando muestra su marco y botones
   for(i=0;i<hs.length;i++){var hr=hs[i].getBoundingClientRect();if(Math.abs(hr.left-r.left)<4&&Math.abs(hr.top-r.top)<4&&Math.abs(hr.right-r.right)<4&&Math.abs(hr.bottom-r.bottom)<4)continue;if(hit(hr))return true;}
@@ -9598,7 +9598,6 @@ async function wgPcEnsure(){
   if(ds&&ds!=='browser'){st.getTracks().forEach(function(t){t.stop();});throw new Error('Debes elegir "Esta pestaña".');}
   tr.onended=function(){_BC.pcCap=null;_BC.pcFull=null;};
   // la captura completa de la pestana SOLO sirve de fuente: al video de salida entra unicamente el recuadro de cada widget (recorte manual / Element Capture)
-  try{var fv=document.createElement('video');fv.muted=true;fv.playsInline=true;fv.srcObject=st;var fp=fv.play();if(fp&&fp.catch)fp.catch(function(){});_BC.pcFull=fv;}catch(x){}
   _BC.pcCap=st;return st;
 }
 async function wgPcAttach(e){
@@ -9624,9 +9623,15 @@ async function wgPcAttach(e){
   }
   e.manual=true;e.ok=true;   // respaldo: se recorta el recuadro del widget de la captura completa de la pestana
 }
+// La copia completa de la pestana (un video 1080p decodificandose todo el tiempo) SOLO se crea cuando un widget pasa al recorte manual
+function bcPcFullEnsure(){
+  if(_BC.pcFull&&_BC.pcFull.srcObject===_BC.pcCap)return _BC.pcFull;
+  var cap=_BC.pcCap;if(!cap||!cap.active)return null;
+  try{var fv=document.createElement('video');fv.muted=true;fv.playsInline=true;fv.srcObject=cap;var fp=fv.play();if(fp&&fp.catch)fp.catch(function(){});_BC.pcFull=fv;return fv;}catch(x){return null;}
+}
 // Recorte manual: del video de la pestana compartida se copia SOLO el rectangulo del widget (nunca la pestana completa)
 function wgManualDraw(ctx,e,x,y,w,h){
-  var v=_BC.pcFull;if(!v||v.readyState<2||!v.videoWidth)return;
+  var v=bcPcFullEnsure();if(!v||v.readyState<2||!v.videoWidth)return;
   var fe=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');if(!fe)return;
   var r=fe.getBoundingClientRect(),iw=window.innerWidth,ih=window.innerHeight;if(!(iw>0&&ih>0))return;
   var kx=v.videoWidth/iw,ky=v.videoHeight/ih;
@@ -9678,7 +9683,7 @@ function wgCropOpen(id){
   var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it||it.page!=='wg')return;
   wgCropClose();
   var c=wgCrop(it.d||{}),nm=['Izquierda','Arriba','Derecha','Abajo'],p=document.createElement('div');p.id='wgcrop-pn';
-  p.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10003;width:min(92vw,360px);background:var(--bg2,#111827);color:var(--t1,#fff);border:1px solid var(--bd,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
+  p.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:10003;width:min(92vw,360px);background:var(--bg2,#111827);color:var(--txt,#fff);border:1px solid var(--bdr2,#374151);border-radius:12px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.5);font-size:12px';
   ['pointerdown','mousedown','touchstart','click'].forEach(function(ev){p.addEventListener(ev,function(e){e.stopPropagation();});});
   p.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>&#9986;&#65039; Recortar widget</b><button type="button" onclick="wgCropClose()" style="background:none;border:0;color:inherit;font-size:16px;cursor:pointer">&#10005;</button></div>'
     +'<div style="color:var(--t2,#9ca3af);margin-bottom:6px;line-height:1.4">Oculta lo que no te interesa: lo que queda se amplía y es lo que sale en tu Pantalla, en la app y en YouTube. <b>Se recuerda para esta URL</b>: la próxima vez que la pongas saldrá igual.</div>'
@@ -10012,8 +10017,7 @@ function bcAmxEnsure(){
     var AC=window.AudioContext||window.webkitAudioContext;if(!AC||!_BC.id||!_BC.pc)return false;
     var snd=_BC.pc.getSenders().filter(function(s){return s.track&&s.track.kind==='audio';})[0];
     if(!snd){toast('Tu transmisión no tiene micrófono: hace falta para mezclar música.','error');return false;}
-    var ctx;try{ctx=new AC({latencyHint:'playback',sampleRate:48000});}catch(e0){ctx=new AC();}   // buffer amplio (el audio no sale a tus bocinas, no hace falta baja latencia): menos cortes cuando la app va cargada
-    var dest=ctx.createMediaStreamDestination(),gm=ctx.createGain(),gv=ctx.createGain(),gmic=ctx.createGain();
+    var ctx=new AC(),dest=ctx.createMediaStreamDestination(),gm=ctx.createGain(),gv=ctx.createGain(),gmic=ctx.createGain();
     gm.connect(dest);gv.connect(dest);gmic.connect(dest);
     var mt=_BC.stream&&_BC.stream.getAudioTracks()[0];if(mt)ctx.createMediaStreamSource(new MediaStream([mt])).connect(gmic);
     gm.gain.value=_PLY.aud.vol/100;
@@ -10231,10 +10235,10 @@ function lsSdpBitrate(sdp,hPx){
     for(j=0;j<L.length;j++){if(/^m=video /.test(L[j])){vi=j;break;}}
     if(vi<0)return sdp;
     end=L.length;for(j=vi+1;j<L.length;j++){if(/^m=/.test(L[j])){end=j;break;}}
-    var pt=(L[vi].split(' ')[3]||''),ex='x-google-min-bitrate='+min+';x-google-start-bitrate='+start,fi=-1;
+    var pt=(L[vi].split(' ')[3]||''),ex='x-google-start-bitrate='+start,fi=-1;   // solo el bitrate INICIAL: un minimo obligado hace que, si la red se apreta, el envio siga empujando y se corte
     if(!pt)return sdp;
     for(j=vi+1;j<end;j++){if(L[j].indexOf('a=fmtp:'+pt+' ')===0){fi=j;break;}}
-    if(fi>=0){if(L[fi].indexOf('x-google-min-bitrate')<0)L[fi]+=';'+ex;}
+    if(fi>=0){if(L[fi].indexOf('x-google-start-bitrate')<0)L[fi]+=';'+ex;}
     else{for(j=vi+1;j<end;j++){if(L[j].indexOf('a=rtpmap:'+pt+' ')===0){L.splice(j+1,0,'a=fmtp:'+pt+' '+ex);break;}}}
     return L.join('\r\n');
   }catch(e){return sdp;}
@@ -10757,13 +10761,19 @@ function bcNoiseAdapt(kbps,fps,lim){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return;
   if(bcLsGet('vp_bc_steady')==='0'){b.nr=0;return;}
   var h=(_BC.diag&&_BC.diag.h)||720,floor=h>=1080?2500:(h>=720?1400:800),tg=0;try{tg=bcFps();}catch(e){}
-  var n=b.nr==null?3:b.nr,cpuBad=(lim==='cpu')||!!(fps&&tg&&fps<tg*0.8);
+  var n=b.nr==null?0:b.nr,cpuBad=(lim==='cpu')||!!(fps&&tg&&fps<tg*0.8);
   if(kbps==null)return;
   if(kbps<floor&&!cpuBad)n=Math.min(4,n+1);
   else if(kbps>floor*1.7||(cpuBad&&kbps>=floor))n=Math.max(0,n-1);
   b.nr=n;
 }
-function bcCmpDraw(){
+function bcCmpDraw(){var t0=performance.now();bcCmpDraw0();var dd=performance.now()-t0,b9=_BC.burn;if(b9){b9.dn=(b9.dn||0)+1;if(dd>(b9.dmx||0))b9.dmx=dd;}}
+function bcDrawDiagTick(){   // una vez por segundo: lienzo/s y pico en ms (si el lienzo baja de 25/s o el pico pasa de 50 ms, el que se traba es el navegador, no la red)
+  var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas'){_BC.drawDiag='';return;}
+  var n=b.dn||0,dr=n-(b.dn0||0),mx=Math.round(b.dmx||0);b.dn0=n;b.dmx=0;
+  _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'');
+}
+function bcCmpDraw0(){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return;
   var ctx=b.ctx,cw=b.cw,ch=b.ch,v=b.video,_t=performance.now();
   if(b.lt){b.dl=b.dl?b.dl*0.85+(_t-b.lt)*0.15:(_t-b.lt);}b.lt=_t;   // intervalo real entre cuadros (se alarga si el celular va saturado)
@@ -10783,7 +10793,7 @@ function bcCmpDraw(){
     });
     if(_BC.wm)bcWmDraw(ctx,cw,ch);   // marca de agua SIEMPRE al final: ningun grafico ni imagen la tapa
     b.fl=(b.fl||0)+1;ctx.fillStyle='rgb('+((b.fl%6)*2)+','+((b.fl%6)*2)+','+((b.fl%6)*2)+')';ctx.fillRect(0,ch-2,2,2);
-    var nrw=bcNoiseRows(b.nr==null?3:b.nr);if(nrw>0)bcNoiseDraw(ctx,cw,ch,nrw);   // 2x2 px casi negro que cambia en cada cuadro: con camara apagada o imagen quieta el codificador sigue mandando cuadros a ritmo constante
+    var nrw=bcNoiseRows(b.nr==null?0:b.nr);if(nrw>0)bcNoiseDraw(ctx,cw,ch,nrw);   // 2x2 px casi negro que cambia en cada cuadro: con camara apagada o imagen quieta el codificador sigue mandando cuadros a ritmo constante
   }catch(err){}
 }
 function bcCmpCleanup(b){
@@ -11086,7 +11096,6 @@ function bcEncApply(){
     p.encodings[0].scaleResolutionDownBy=1;   // el tamano del video NO cambia nunca a mitad de transmision (YouTube lo muestra chiquito dentro de un recuadro negro)
     try{p.degradationPreference='maintain-resolution';}catch(x){}
     try{if(snd.track)snd.track.contentHint='motion';}catch(x){}
-    try{p.encodings[0].priority='high';p.encodings[0].networkPriority='high';}catch(x){}
     p.encodings[0].maxFramerate=f;
     snd.setParameters(p).catch(function(){});
   }catch(e){}
@@ -11334,12 +11343,13 @@ function bcIdleBump(){
   _idleT=setTimeout(function(){var s=document.getElementById('bc-stage');if(s&&s.classList.contains('bcs-clean')&&s.classList.contains('bcs-live'))s.classList.add('bcl-idle');},3000);   // maximizada: los botones se esconden solos si no los usas
 }
 ['mousemove','pointerdown','touchstart','keydown'].forEach(function(ev){document.addEventListener(ev,bcIdleBump,{passive:true,capture:true});});
-function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');if(dg.loss>=1)m.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)m.push(dg.rtt+' ms');return m.length?' · '+m.join(' · '):'';}
+function bcHudMore(){var dg=_BC.diag||{},m=[];if(dg.fps)m.push(dg.fps+' fps');if(dg.h)m.push(dg.h+'p');if(dg.loss>=1)m.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)m.push(dg.rtt+' ms');if(_BC.drawDiag)m.push(_BC.drawDiag);return m.length?' · '+m.join(' · '):'';}
 function bcHudRefresh(){
+  try{bcDrawDiagTick();}catch(e){}
   var h=document.getElementById('bcs-hud');if(!h)return;
   var st=document.getElementById('bcf-st'),t=st?String(st.textContent||'EN VIVO'):'EN VIVO',w=!!(st&&String(st.className||'').indexOf('bcf-warn')>=0),dg=_BC.diag||{},more=[],k=_BC.kbps;
   if(t==='EN VIVO'&&k!=null)t+=' · '+(k>=1000?(k/1000).toFixed(1)+' Mbps':k+' kbps');
-  if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');if(dg.loss>=1)more.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)more.push(dg.rtt+' ms');
+  if(dg.fps)more.push(dg.fps+' fps');if(dg.h)more.push(dg.h+'p');if(dg.loss>=1)more.push('pérd. '+dg.loss+'%');if(dg.rtt>=200)more.push(dg.rtt+' ms');if(_BC.drawDiag)more.push(_BC.drawDiag);
   if(_BC.t0)more.push(lsDur((Date.now()-_BC.t0)/1000));
   try{bcCleanSync();}catch(e){}
   var hide=false;   // el indicador nunca debe quedar encima de un widget capturado
@@ -12757,7 +12767,7 @@ function lsBindEdit(el,it0){
   lkUi();
   // "caliente" = el grafico que estas señalando o tocando (muestra su marco y botones; si hay widgets en el video, esos pixeles se congelan mientras tanto)
   var hotT=0;
-  function hotSet(on,ms){clearTimeout(hotT);if(on){el.classList.add('hot');if(ms)hotT=setTimeout(function(){el.classList.remove('hot');},ms);}else hotT=setTimeout(function(){el.classList.remove('hot');},300);}
+  function hotSet(on,ms){clearTimeout(hotT);if(on){el.classList.add('hot');hotT=setTimeout(function(){el.classList.remove('hot');},ms||6000);}else hotT=setTimeout(function(){el.classList.remove('hot');},300);}   // siempre vence solo (nunca queda 'caliente' para siempre)
   el.addEventListener('pointerenter',function(){hotSet(true);});
   el.addEventListener('pointerleave',function(){hotSet(false);});
   el.addEventListener('pointerdown',function(){hotSet(true,4000);},true);
