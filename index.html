@@ -9638,9 +9638,10 @@ function wgPcDiag(){
   var v=(String(navigator.userAgent||'').match(/(?:Chrome|Edg)\/(\d+)/)||[])[1]||'?';
   return'Chrome/Edge '+v+' · Element:'+(typeof RestrictionTarget)+' · Region:'+(typeof CropTarget)+' · BrowserCapture:'+(typeof window.BrowserCaptureMediaStreamTrack);
 }
+// La captura de la pestana (solo fuente de los widgets) pasa de 1080p/30 a 720p/24: el lienzo de salida es 720p y esa captura es trabajo extra de GPU/CPU en equipos modestos.
 async function wgPcEnsure(){
   if(_BC.pcCap&&_BC.pcCap.active)return _BC.pcCap;
-  var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:30,max:30},width:{max:1920},height:{max:1080}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
+  var st=await navigator.mediaDevices.getDisplayMedia({video:{displaySurface:'browser',frameRate:{ideal:24,max:24},width:{max:1280},height:{max:720}},audio:false,preferCurrentTab:true,selfBrowserSurface:'include',surfaceSwitching:'exclude',monitorTypeSurfaces:'exclude'});
   var tr=st.getVideoTracks()[0],ds='';try{ds=(tr.getSettings()||{}).displaySurface||'';}catch(e){}
   if(ds&&ds!=='browser'){st.getTracks().forEach(function(t){t.stop();});throw new Error('Debes elegir "Esta pestaña".');}
   tr.onended=function(){_BC.pcCap=null;_BC.pcFull=null;};
