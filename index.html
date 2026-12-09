@@ -10822,8 +10822,18 @@ window.vpLongTasks=function(){try{console.table(_LT.log);}catch(e){}return _LT.l
 function bcDrawDiagTick(){   // una vez por segundo: lienzo/s y pico en ms (si el lienzo baja de 25/s o el pico pasa de 50 ms, el que se traba es el navegador, no la red)
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas'){_BC.drawDiag='';return;}
   var n=b.dn||0,dr=n-(b.dn0||0),mx=Math.round(b.dmx||0);b.dn0=n;b.dmx=0;
-  var ltTx=_LT.sec>0?' · bloqueos '+_LT.sec+' (máx '+Math.round(_LT.secMx)+' ms)':'';_LT.sec=0;_LT.secMx=0;
+  var slow='';if(b.imx){var sk='',sv=0;Object.keys(b.imx).forEach(function(k){if(b.imx[k]>sv){sv=b.imx[k];sk=k;}});b.imx={};if(sv>=15)slow=' · lento: '+sk+' '+Math.round(sv)+' ms';}
+  var ltTx=(_LT.sec>0?' · bloqueos '+_LT.sec+' (máx '+Math.round(_LT.secMx)+' ms)':'')+slow;_LT.sec=0;_LT.secMx=0;
   _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'')+ltTx;
+}
+// Dibuja UN elemento del layout (se mide su tiempo para saber cual es el lento: aparece en el HUD como "lento: <tipo> N ms")
+function bcCmpDrawItem(it,b,ctx,cw,ch,_t){
+      var e=b.items[it.id];if(!e)return;
+      var x=it.x/100*cw,y=it.y/100*ch,w=it.w/100*cw,h=lsItemH(it)/100*ch;
+      if(e.kind==='mq'||e.kind==='sc'||e.kind==='pl'||e.kind==='wg'||e.kind==='vf'||e.kind==='cm'||e.kind==='ch'){bcXDraw(ctx,e,it,x,y,w,h,_t,cw);return;}
+      if(e.kind==='img'){
+        if(e.ok&&e.img.naturalWidth>0){var k=Math.min(w/e.img.naturalWidth,h/e.img.naturalHeight),iw=e.img.naturalWidth*k,ih=e.img.naturalHeight*k;ctx.drawImage(e.img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}   // completa, sin deformarse (como en la Pantalla)
+      }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);if(e.sc&&e.sc.bmp)bcScDraw(ctx,e,x,y,w,h);}
 }
 function bcCmpDraw0(){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return;
@@ -10835,14 +10845,7 @@ function bcCmpDraw0(){
     if(_BC.mosaic){bcMosDraw(ctx,cw,ch,b);}   // mosaico al aire: todas las camaras
     else if(_BC.camOff||cmBaseHidden()){if(!b.bgg||b.bgk!==cw+'x'+ch){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');b.bgg=bg;b.bgk=cw+'x'+ch;}ctx.fillStyle=b.bgg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
     else if(v&&v.videoWidth>0){var dz=_BC.dz||1,sc=Math.max(cw/v.videoWidth,ch/v.videoHeight)*dz,dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}   // dz = zoom digital (pellizco) cuando la camara no tiene zoom propio
-    (_BC.layout||[]).forEach(function(it){
-      var e=b.items[it.id];if(!e)return;
-      var x=it.x/100*cw,y=it.y/100*ch,w=it.w/100*cw,h=lsItemH(it)/100*ch;
-      if(e.kind==='mq'||e.kind==='sc'||e.kind==='pl'||e.kind==='wg'||e.kind==='vf'||e.kind==='cm'||e.kind==='ch'){bcXDraw(ctx,e,it,x,y,w,h,_t,cw);return;}
-      if(e.kind==='img'){
-        if(e.ok&&e.img.naturalWidth>0){var k=Math.min(w/e.img.naturalWidth,h/e.img.naturalHeight),iw=e.img.naturalWidth*k,ih=e.img.naturalHeight*k;ctx.drawImage(e.img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}   // completa, sin deformarse (como en la Pantalla)
-      }else if(e.bmp){ctx.drawImage(e.bmp,x,y,w,h);if(e.sc&&e.sc.bmp)bcScDraw(ctx,e,x,y,w,h);}
-    });
+    (_BC.layout||[]).forEach(function(it){var _a=performance.now();try{bcCmpDrawItem(it,b,ctx,cw,ch,_t);}finally{var _d=performance.now()-_a,_k=it.page,_m=b.imx||(b.imx={});if(_d>(_m[_k]||0))_m[_k]=_d;}});
     if(_BC.wm)bcWmDraw(ctx,cw,ch);   // marca de agua SIEMPRE al final: ningun grafico ni imagen la tapa
     b.fl=(b.fl||0)+1;ctx.fillStyle='rgb('+((b.fl%6)*2)+','+((b.fl%6)*2)+','+((b.fl%6)*2)+')';ctx.fillRect(0,ch-2,2,2);
     var nrw=bcNoiseRows(b.nr==null?0:b.nr);if(nrw>0)bcNoiseDraw(ctx,cw,ch,nrw);   // 2x2 px casi negro que cambia en cada cuadro: con camara apagada o imagen quieta el codificador sigue mandando cuadros a ritmo constante
