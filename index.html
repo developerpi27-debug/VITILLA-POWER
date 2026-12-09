@@ -8960,9 +8960,12 @@ function bcXDraw(ctx,e,it,x,y,w,h,now,cw){
     ctx.drawImage(srcv,x+(w-sw2*kk)/2,y+(h-sh2*kk)/2,sw2*kk,sh2*kk);
   }else if(e.kind==='wg'&&e.nat){
     // widget copiado de la pantalla (YouTube / Vimeo / web): se pinta completo, sin deformarse
-    if(!e.ok||!e.im||!e.im.naturalWidth)return;
-    var nk=Math.min(w/e.im.naturalWidth,h/e.im.naturalHeight),nw=e.im.naturalWidth*nk,nh=e.im.naturalHeight*nk;
-    ctx.drawImage(e.im,x+(w-nw)/2,y+(h-nh)/2,nw,nh);
+    var nsrc=e.bm||((e.im&&e.im.naturalWidth)?e.im:null);
+    if(!e.ok||!nsrc)return;
+    var niw=nsrc.naturalWidth||nsrc.width,nih=nsrc.naturalHeight||nsrc.height;
+    if(!(niw>0&&nih>0))return;
+    var nk=Math.min(w/niw,h/nih),nw=niw*nk,nh=nih*nk;
+    ctx.drawImage(nsrc,x+(w-nw)/2,y+(h-nh)/2,nw,nh);
   }else if(e.kind==='wg'||e.kind==='vf'){
     var wv=e.wv;if(!e.ok||!wv||wv.readyState<2||!wv.videoWidth)return;
     var kw=Math.min(w/wv.videoWidth,h/wv.videoHeight),w2=wv.videoWidth*kw,h2=wv.videoHeight*kw;
@@ -9555,21 +9558,45 @@ function bcCapDirty(r){
   if(f&&f.offsetParent!==null&&!f.classList.contains('bcf-mini')&&hit(f.getBoundingClientRect()))return true;
   return false;
 }
+function wgNatDecode(e,b64){
+  // Antes: e.im.src='data:image/jpeg;base64,...' en cada cuadro (15-24/s). El navegador copiaba una cadena enorme, la decodificaba al primer drawImage
+  // (dentro del dibujo del video: "pico 100 ms") y el recolector de basura la barria cada pocos segundos = tiron periodico.
+  // Ahora: base64 -> bytes -> Blob -> createImageBitmap (decodifica en un hilo aparte) y el dibujo solo copia un bitmap ya listo.
+  try{
+    if(window.createImageBitmap){
+      var bin=atob(b64),n=bin.length,u8=new Uint8Array(n),i=0;
+      for(;i<n;i++)u8[i]=bin.charCodeAt(i);
+      e.dec=1;
+      createImageBitmap(new Blob([u8],{type:'image/jpeg'})).then(function(bm){
+        var o=e.bm;e.bm=bm;e.ok=true;e.dec=0;
+        try{if(o&&o.close)o.close();}catch(x){}
+      },function(){e.dec=0;e.bmFail=(e.bmFail||0)+1;if(e.bmFail>3){e.noBm=1;}});
+      return;
+    }
+  }catch(x){e.dec=0;e.noBm=1;}
+  e.im.src='data:image/jpeg;base64,'+b64;   // respaldo (WebView sin createImageBitmap)
+}
 function wgNatPull(e){
   try{
     var q=wgQ(),now=Date.now();
     if(now-(e.last||0)>=q.ms){
       e.last=now;
-      var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
-      if(el){
-        var r=el.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
-        if(r.width>8&&r.height>8&&r.bottom>0&&r.right>0&&r.left<window.innerWidth&&r.top<window.innerHeight){
-          if(!bcCapDirty(r))AndroidWidget.grab(e.key,r.left*dpr,r.top*dpr,r.width*dpr,r.height*dpr,q.w);   // con algo encima no se captura
+      // el recuadro del widget y el chequeo de "hay algo encima" fuerzan calculo de layout: se hacen ~10 veces/s, no en cada cuadro
+      if(!e.gT||now-e.gT>=100){
+        e.gT=now;e.gR=null;
+        var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
+        if(el){
+          var r=el.getBoundingClientRect();
+          if(r.width>8&&r.height>8&&r.bottom>0&&r.right>0&&r.left<window.innerWidth&&r.top<window.innerHeight&&!bcCapDirty(r))
+            e.gR={l:r.left,t:r.top,w:r.width,h:r.height};   // con algo encima no se captura
         }
       }
+      if(e.gR){var dpr=window.devicePixelRatio||1;AndroidWidget.grab(e.key,e.gR.l*dpr,e.gR.t*dpr,e.gR.w*dpr,e.gR.h*dpr,q.w);}
     }
+    if(e.dec&&now-(e.decT||0)>2000)e.dec=0;   // seguro: una decodificacion colgada no frena los cuadros siguientes
+    if(e.dec)return;   // aun decodificando el cuadro anterior: no se pide otro (evita acumular cadenas grandes)
     var s=AndroidWidget.take(e.key);
-    if(s)e.im.src='data:image/jpeg;base64,'+s;
+    if(s){e.decT=now;if(e.noBm)e.im.src='data:image/jpeg;base64,'+s;else wgNatDecode(e,s);}
   }catch(x){}
 }
 // ── PC (como OBS): se captura el widget de la propia pestana con "Region Capture" ──
@@ -9755,7 +9782,7 @@ function bcWgEntry(u,id){
   }
   if(w&&w.kind!=='vid'&&id&&wgNat()){
     e.nat=true;e.key=String(id);e.im=new Image();e.im.onload=function(){e.ok=true;};
-    e.tm=setInterval(function(){wgNatPull(e);},33);
+    e.tm=setInterval(function(){wgNatPull(e);},50);
     return e;
   }
   if(w&&w.kind==='vid'){
@@ -10621,7 +10648,7 @@ function bcCmpDrop(e){
   if(e.tm){try{clearInterval(e.tm);e.tm=0;if(window.AndroidWidget&&!e.pc)AndroidWidget.release(e.key);}catch(x){}}
   if(e.pcTrack){try{e.pcTrack.stop();}catch(x){}e.pcTrack=null;}
   if(e.pc)setTimeout(wgPcPromptCheck,60);
-  try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}try{if(e.sc&&e.sc.bmp&&e.sc.bmp.close)e.sc.bmp.close();}catch(x){}
+  try{if(e.bmp&&e.bmp.close)e.bmp.close();}catch(x){}try{if(e.bm&&e.bm.close){e.bm.close();e.bm=null;}}catch(x){}try{if(e.sc&&e.sc.bmp&&e.sc.bmp.close)e.sc.bmp.close();}catch(x){}
   if(e.fr){try{bcCmpTell(e,'stop');}catch(x){}try{e.fr.onload=null;e.fr.src='about:blank';e.fr.remove();}catch(x){}}
 }
 // Cinta que se desplaza (Marcador del Dia): se dibuja aqui, a cada cuadro del video, a partir de UNA foto de la cinta entera
@@ -10768,10 +10795,30 @@ function bcNoiseAdapt(kbps,fps,lim){
   b.nr=n;
 }
 function bcCmpDraw(){var t0=performance.now();bcCmpDraw0();var dd=performance.now()-t0,b9=_BC.burn;if(b9){b9.dn=(b9.dn||0)+1;if(dd>(b9.dmx||0))b9.dmx=dd;}}
+// Bloqueos del hilo principal (>50 ms) medidos por el propio navegador, con su origen: 'window' = la app / widgets, 'iframe' = copias ocultas de graficos.
+// Sirven para saber QUE se traba y cada cuantos segundos: en la consola, vpLongTasks() muestra los ultimos 40 (hora, duracion, origen).
+var _LT={obs:null,log:[],sec:0,secMx:0,t0:0};
+function bcLtStart(){
+  if(_LT.obs||!window.PerformanceObserver)return;
+  try{
+    _LT.t0=performance.now();
+    _LT.obs=new PerformanceObserver(function(l){
+      l.getEntries().forEach(function(en){
+        var at=(en.attribution&&en.attribution[0])||{},who=at.containerType||'window';
+        _LT.log.push({t:Math.round((performance.timeOrigin+en.startTime)/1000)%100000,s:+((en.startTime-_LT.t0)/1000).toFixed(1),ms:Math.round(en.duration),who:who});
+        if(_LT.log.length>40)_LT.log.shift();
+        _LT.sec++;if(en.duration>_LT.secMx)_LT.secMx=en.duration;
+      });
+    });
+    _LT.obs.observe({entryTypes:['longtask']});
+  }catch(e){_LT.obs=null;}
+}
+window.vpLongTasks=function(){try{console.table(_LT.log);}catch(e){}return _LT.log;};
 function bcDrawDiagTick(){   // una vez por segundo: lienzo/s y pico en ms (si el lienzo baja de 25/s o el pico pasa de 50 ms, el que se traba es el navegador, no la red)
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas'){_BC.drawDiag='';return;}
   var n=b.dn||0,dr=n-(b.dn0||0),mx=Math.round(b.dmx||0);b.dn0=n;b.dmx=0;
-  _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'');
+  var ltTx=_LT.sec>0?' · bloqueos '+_LT.sec+' (máx '+Math.round(_LT.secMx)+' ms)':'';_LT.sec=0;_LT.secMx=0;
+  _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'')+ltTx;
 }
 function bcCmpDraw0(){
   var b=_BC.burn;if(!b||!b.on||b.mode!=='canvas')return;
@@ -10862,7 +10909,7 @@ async function bcCmpStart(){
     prev=snd.track;
     var b={on:true,mode:'canvas',host:host,video:v,cv:cv,ctx:ctx,out:out,track:t,items:{},cw:cw,ch:ch,fps:BCC_FPS,tainted:false};
     _BC.burn=b;
-    window.addEventListener('message',bcCmpMsg);
+    window.addEventListener('message',bcCmpMsg);try{bcLtStart();}catch(e){}
     bcCmpSync();bcCmpDraw();
     b.tk=bcTicker(bcCmpTick,bcFpsTick());bcCmpVfc(b);
     // diagnostico: si algo dejo el canvas "contaminado" (imagen sin CORS) el navegador manda video NEGRO; se detecta y se avisa
