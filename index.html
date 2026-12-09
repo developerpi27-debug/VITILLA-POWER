@@ -10621,7 +10621,7 @@ async function bcBurnReapply(){   // tras reconectar con Cloudflare (nuevo envio
 // y las imagenes propias. canvas.captureStream() es el video que reemplaza al de la camara en el MISMO envio a Cloudflare (igual que en PC),
 // asi que llega con los graficos dentro a la app, a las paginas publicas y a YouTube. El servidor deja de pedirle graficos a los espectadores (streamBurn).
 var BCC_FPS=4;
-function bcCmpOrigin(){try{return new URL(CFG.workerUrl,location.href).origin;}catch(e){return'*';}}
+function bcCmpOrigin(){try{return new URL(CFG.gfxOrigin||bcLsGet('vp_gfx_origin')||CFG.workerUrl,location.href).origin;}catch(e){return'*';}}   // debe ser el MISMO origen que usa bcCmpUrl para el iframe, si no postMessage se descarta
 function bcCmpUrl(it){
   // CFG.gfxOrigin (opcional): origen DISTINTO (otro sitio, p. ej. la direccion .workers.dev del Worker) para las copias ocultas de los graficos. Asi el navegador las pone en su propio
   // proceso y su trabajo pesado ya no comparte el hilo de la app. Tambien: localStorage.setItem('vp_gfx_origin','https://tu-worker.workers.dev')
