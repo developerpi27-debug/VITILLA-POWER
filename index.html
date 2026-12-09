@@ -4037,7 +4037,10 @@ async function _doPoll(){
       if(lici)lici.innerHTML=days<30?'<span style="color:var(--acc)">&#9888; Licencia: '+days+'d</span>':'<span style="color:var(--grn)">&#10003; Licencia activa</span>';
     }
     saveSession();
-    saveOfflineCache();
+    // saveOfflineCache clona TODO el estado (juegos, jugadores, eventos, pitcheo...) en el hilo principal: con datos grandes tarda cientos de ms.
+    // Cada sondeo (10 s en juegos MLB en vivo) congelaba el video de salida. Mientras se transmite solo se guarda cada 3 min (y al terminar, en el siguiente sondeo normal).
+    var _bcLive=(typeof _BC!=='undefined'&&_BC&&_BC.id)?true:false;
+    if(!_bcLive||Date.now()-(window._offSaveT||0)>180000){window._offSaveT=Date.now();saveOfflineCache();}
     // Refrescar marquee con datos actualizados (silencioso) — solo aplica cuando hubo loadAll()
     if(!_isViewingGame){ try{ refreshMarquee(); } catch(e2){} }
     // Re-evaluar patrocinadores/afiliados visibles (activo + fecha de vencimiento) en cada
@@ -4076,7 +4079,9 @@ async function _doPoll(){
       var _pollGm=S.games.filter(function(x){return x.id===S.game;})[0];
       // Hay botones de anotacion si existe el elemento de rPlay en el DOM
       var _hasScoreControls=!!document.getElementById('gc-rplay-area');
-      if(!_hasScoreControls){
+      var _stageFull=(_bcLive&&document.querySelector('.bcs.bcs-live'))?true:false;   // escenario de transmision a pantalla completa: la pagina de atras no se ve, no se repinta
+      if(!_hasScoreControls&&_stageFull){ /* sin repintar mientras se transmite maximizado */ }
+      else if(!_hasScoreControls){
         // Es visitante o juego no en vivo — refrescar libremente, preservando pestaña y scroll
         try{
           // Detectar jugadas nuevas ANTES de re-renderizar, solo para visitantes viendo un
