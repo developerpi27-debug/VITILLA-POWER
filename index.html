@@ -8687,6 +8687,7 @@ function lsCfgSet(id,k,type,val){
   else if(type==='t'){if(val==='')delete q[k];else q[k]=String(val);}
   else if(type==='n'){var nv=parseInt(val,10);if(nv>0)q[k]=String(Math.min(999,nv));else delete q[k];}
   else q[k]=String(val).slice(0,22);
+  var qo=it.qo=it.qo||{};if(q[k]===undefined)delete qo[k];else qo[k]=q[k];   // se recuerda para la proxima vez que pongas este grafico
   clearTimeout(_CFG.t);_CFG.t=setTimeout(function(){try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();},350);   // se espera un poco: cada cambio recarga el grafico
 }
 function lsCfgSf(id,v){
@@ -8697,7 +8698,7 @@ function lsCfgSf(id,v){
 function lsCfgAllOpt(id){LS_CFG_OPT.forEach(function(k){lsCfgSet(id,k,'f',true);});lsCfgOpen(id);}
 function lsCfgReset(id){
   var it=(_BC.layout||[]).filter(function(x){return x.id===id;})[0];if(!it)return;var sp=lsCfgSpec(it);if(!sp)return;
-  var q=lsQueryFor({copy:sp});it.q=q;delete it.sf;   // otra vez lo que tenias guardado en el Panel de Transmision
+  var q=lsQueryFor({copy:sp});it.q=q;delete it.sf;delete it.qo;   // otra vez lo que tenias guardado en el Panel de Transmision
   try{if(_BC.stageRedraw)_BC.stageRedraw();}catch(e){}bcCommitLayout();lsCfgOpen(id);
 }
 function lsItemUrl(it,gid){
@@ -8864,6 +8865,11 @@ function bcMemSave(){
       var r={x:it.x,y:it.y,w:it.w,h:lsItemH(it)};
       if(it.zm>0&&it.zm!==1)r.zm=it.zm;
       if(it.q&&it.q.transp!=null)r.tr=String(it.q.transp);
+      // colores y opciones cambiados con el boton ⚙ (solo lo que TU cambiaste, para no pisar lo que luego cambies en el Panel de Transmision)
+      if(it.qo&&typeof it.qo==='object'&&Object.keys(it.qo).length)r.qo=it.qo;
+      if(parseInt(it.sf)>0)r.sf=parseInt(it.sf);
+      // camara en cuadro: fondo virtual, forma y si muestra el nombre
+      if(it.page==='cm'&&it.d){if(it.d.bg)r.bg=String(it.d.bg);if(it.d.sh&&it.d.sh!=='normal')r.sh=String(it.d.sh);if(it.d.nm===false)r.nm=0;}
       delete m[k];m[k]=r;   // el ultimo usado queda al final
     });
     var ks=Object.keys(m);if(ks.length>80)ks.slice(0,ks.length-80).forEach(function(k){delete m[k];});
@@ -8877,6 +8883,15 @@ function bcMemApply(it){
     if(n(r.w)&&n(r.h)&&r.w>=6&&r.h>=5){it.w=Math.min(100,r.w);it.h=Math.min(100,r.h);if(it.lw!=null){it.lw=Math.round(it.w/100*LS_REF_W);it.lh=Math.round(it.h/100*LS_REF_H);}}
     if(n(r.x)&&n(r.y)){it.x=Math.max(0,Math.min(100-it.w,r.x));it.y=Math.max(0,Math.min(100-lsItemH(it),r.y));}
     if(n(r.zm)&&r.zm>0)it.zm=r.zm;
+    if(r.qo&&typeof r.qo==='object'&&/\.html$/i.test(String(it.page||''))){it.q=Object.assign({},it.q||{},r.qo);it.qo=Object.assign({},r.qo);}
+    if(n(r.sf)&&r.sf>0)it.sf=r.sf;
+    if(it.page==='cm'&&it.d){
+      if(typeof r.bg==='string'&&r.bg){
+        var okBg=true;try{if(r.bg.indexOf('u:')===0&&typeof _PLY!=='undefined'&&_PLY.files&&Object.keys(_PLY.files).length&&!_PLY.files[r.bg.slice(2)])okBg=false;}catch(x){}   // imagen propia ya borrada: no se restaura
+        if(okBg)it.d.bg=r.bg;
+      }
+      if(r.sh)it.d.sh=r.sh;if(r.nm===0)it.d.nm=false;
+    }
     if(r.tr!=null&&(it.page!=='mq'&&it.page!=='sc'&&it.page!=='pl'&&it.page!=='wg'&&it.page!=='vf'&&it.page!=='cm'&&it.page!=='ch'&&it.page!=='img')){it.q=it.q||{};it.q.transp=String(r.tr);}
   }catch(e){}
   return it;
@@ -9337,7 +9352,7 @@ function cmToggle(id){
   if(ex){bcXRemove(ex.id);cmRefresh();return;}
   var sr=cmSources().filter(function(x){return x.id===id;})[0];if(!sr)return;
   var n=(_BC.layout||[]).filter(function(x){return x.page==='cm';}).length;
-  if(bcXAdd('cm',{c:id,n:sr.name.slice(0,24),sh:'normal'},{x:68-Math.min(n,3)*3,y:6+Math.min(n,3)*3,w:28,h:28})){bcXNeedBurn();cmRefresh();}
+  if(bcXAdd('cm',{c:id,n:sr.name.slice(0,24),sh:'normal'},{x:68-Math.min(n,3)*3,y:6+Math.min(n,3)*3,w:28,h:28})){var lyN=cmLayer(id);if(lyN&&lyN.d&&lyN.d.bg){try{cmSegLoad(function(){});}catch(x){}}bcXNeedBurn();cmRefresh();}
 }
 function cmNameToggle(id){
   var ly=cmLayer(id);if(!ly)return;ly.d.nm=(ly.d.nm===false);
@@ -9641,6 +9656,7 @@ async function wgPcAttach(e){
   if(api&&!e.noApi){
     try{
       var t=cap.getVideoTracks()[0].clone();
+      try{el.style.isolation='isolate';}catch(z){}   // Element Capture exige un contexto de apilamiento propio: antes fallaba con "Element is not eligible" y caia al recorte manual (que se congela cuando otro grafico pasa por encima)
       if(api==='element'){await t.restrictTo(await RestrictionTarget.fromElement(el));}
       else{await t.cropTo(await CropTarget.fromElement(el));}
       e.pcTrack=t;e.wv.srcObject=new MediaStream([t]);
@@ -10824,7 +10840,7 @@ function bcDrawDiagTick(){   // una vez por segundo: lienzo/s y pico en ms (si e
   var n=b.dn||0,dr=n-(b.dn0||0),mx=Math.round(b.dmx||0);b.dn0=n;b.dmx=0;
   var slow='';if(b.imx){var sk='',sv=0;Object.keys(b.imx).forEach(function(k){if(b.imx[k]>sv){sv=b.imx[k];sk=k;}});b.imx={};if(sv>=15)slow=' · lento: '+sk+' '+Math.round(sv)+' ms';}
   var ltTx=(_LT.sec>0?' · bloqueos '+_LT.sec+' (máx '+Math.round(_LT.secMx)+' ms)':'')+slow;_LT.sec=0;_LT.secMx=0;
-  _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'')+ltTx;
+  _BC.drawDiag='lienzo '+dr+'/s'+(mx>=40?' · pico '+mx+' ms':'')+ltTx+((_BC.diag&&_BC.diag.enc)?' · '+_BC.diag.enc:'');
 }
 // Dibuja UN elemento del layout (se mide su tiempo para saber cual es el lento: aparece en el HUD como "lento: <tipo> N ms")
 function bcCmpDrawItem(it,b,ctx,cw,ch,_t){
@@ -10845,7 +10861,7 @@ function bcCmpDraw0(){
     if(_BC.mosaic){bcMosDraw(ctx,cw,ch,b);}   // mosaico al aire: todas las camaras
     else if(_BC.camOff||cmBaseHidden()){if(!b.bgg||b.bgk!==cw+'x'+ch){var bg=ctx.createLinearGradient(0,0,cw,ch);bg.addColorStop(0,'#0b1220');bg.addColorStop(1,'#1e2f4d');b.bgg=bg;b.bgk=cw+'x'+ch;}ctx.fillStyle=b.bgg;ctx.fillRect(0,0,cw,ch);}   // camara apagada: fondo oscuro + graficos
     else if(v&&v.videoWidth>0){var dz=_BC.dz||1,sc=Math.max(cw/v.videoWidth,ch/v.videoHeight)*dz,dw=v.videoWidth*sc,dh=v.videoHeight*sc;ctx.drawImage(v,(cw-dw)/2,(ch-dh)/2,dw,dh);}   // dz = zoom digital (pellizco) cuando la camara no tiene zoom propio
-    (_BC.layout||[]).forEach(function(it){var _a=performance.now();try{bcCmpDrawItem(it,b,ctx,cw,ch,_t);}finally{var _d=performance.now()-_a,_k=it.page,_m=b.imx||(b.imx={});if(_d>(_m[_k]||0))_m[_k]=_d;}});
+    (_BC.layout||[]).forEach(function(it){var _a=performance.now();try{bcCmpDrawItem(it,b,ctx,cw,ch,_t);}finally{var _d=performance.now()-_a,_ee=b.items&&b.items[it.id],_k=it.page+((_ee&&_ee.wv&&_ee.wv.videoWidth)?' '+_ee.wv.videoWidth+'x'+_ee.wv.videoHeight:''),_m=b.imx||(b.imx={});if(_d>(_m[_k]||0))_m[_k]=_d;}});
     if(_BC.wm)bcWmDraw(ctx,cw,ch);   // marca de agua SIEMPRE al final: ningun grafico ni imagen la tapa
     b.fl=(b.fl||0)+1;ctx.fillStyle='rgb('+((b.fl%6)*2)+','+((b.fl%6)*2)+','+((b.fl%6)*2)+')';ctx.fillRect(0,ch-2,2,2);
     var nrw=bcNoiseRows(b.nr==null?0:b.nr);if(nrw>0)bcNoiseDraw(ctx,cw,ch,nrw);   // 2x2 px casi negro que cambia en cada cuadro: con camara apagada o imagen quieta el codificador sigue mandando cuadros a ritmo constante
@@ -11350,7 +11366,7 @@ async function bcStats(){
     if(_BC.lastB!=null&&now>_BC.lastT)kbps=Math.round((bytes-_BC.lastB)*8/((now-_BC.lastT)/1000)/1000);
     _BC.lastB=bytes;_BC.lastT=now;_BC.kbps=kbps;
     var lim='',fps=0,fh=0;
-    rep.forEach(function(r){if(r.type==='outbound-rtp'&&(r.kind==='video'||r.mediaType==='video')){lim=r.qualityLimitationReason||'';fps=Math.round(r.framesPerSecond||0);fh=r.frameHeight||0;}});
+    var enc='';rep.forEach(function(r){if(r.type==='outbound-rtp'&&(r.kind==='video'||r.mediaType==='video')){lim=r.qualityLimitationReason||'';fps=Math.round(r.framesPerSecond||0);fh=r.frameHeight||0;var ei=String(r.encoderImplementation||'');enc=ei?((r.powerEfficientEncoder===true||/mediafoundation|external|hardware|nvenc|qsv|vaapi|videotoolbox|mediacodec/i.test(ei))?'cod. HW':(/openh264|libvpx|libaom|software|simulcast/i.test(ei)?'cod. SW':'cod. '+ei.slice(0,18))):'';}});
     var loss=0,rtt=0,jit=0;
     rep.forEach(function(r){if(r.type==='remote-inbound-rtp'&&(r.kind==='video'||r.mediaType==='video')){loss=Math.round((r.fractionLost||0)*100);rtt=Math.round((r.roundTripTime||0)*1000);jit=Math.round((r.jitter||0)*1000);}});
     try{bcHeatCheck(rep,fps);}catch(x){}
@@ -11358,7 +11374,7 @@ async function bcStats(){
     // OJO: un bitrate bajo NO es una falla de internet. WebRTC solo envia lo que el codificador produce: una escena quieta u oscura puede ir a 100-300 kbps
     // aunque la subida sea de 50 Mbps. "Sin envio" = no salen cuadros.
     var noFrames=(fd!=null&&fd<=0&&kbps!=null&&kbps<5);
-    _BC.diag={lim:lim,fps:fps,h:fh,kbps:kbps,loss:loss,rtt:rtt,jit:jit};
+    _BC.diag={lim:lim,fps:fps,h:fh,kbps:kbps,loss:loss,rtt:rtt,jit:jit,enc:enc};
     try{bcNoiseAdapt(kbps,fps,lim);}catch(x){}
     var e=document.getElementById('bcf-st');if(!e)return;
     if(cs==='connected'){
