@@ -7361,22 +7361,61 @@ function openOJKindM(forcedBase){
     +(radio?'<input type="radio" name="oj-brbase" value="'+o[0]+'" '+(i===0?'checked':'')+' style="width:18px;height:18px;accent-color:var(--acc)">':'')
     +'<div><div style="font-weight:600;font-size:13px">'+o[1]+'</div><div style="font-size:11px;color:var(--t3)">'+(p?'#'+(p.number||'?')+' '+p.name:'Corredor')+'</div></div></label>';};
   var noRun=!forcedBase&&all.length===0;
+  var multi=!forcedBase&&all.length>=2;   // hay que elegir a cual corredor
   var runnerHtml;
   if(forcedBase&&b0[forcedBase]){var fo=all.filter(function(o){return o[0]===forcedBase;})[0];runnerHtml='<div style="font-size:12px;color:var(--t2);margin-bottom:6px">Corredor:</div>'+rowOf(fo,0,false);}
-  else if(all.length>=2){runnerHtml='<div style="font-size:12px;color:var(--t2);margin-bottom:6px">¿A cuál corredor en base fue?</div>'+all.map(function(o,i){return rowOf(o,i,true);}).join('');}
+  else if(multi){runnerHtml='<div style="font-size:12px;color:var(--t2);margin-bottom:6px">¿A cuál corredor en base?</div>'+all.map(function(o,i){return rowOf(o,i,true);}).join('');}
   else if(all.length===1){runnerHtml='<div style="font-size:12px;color:var(--t2);margin-bottom:6px">Corredor:</div>'+rowOf(all[0],0,false);}
   else runnerHtml='<div class="alert ai" style="font-size:12px">No hay corredores en base: se le marca al bateador en turno.</div>';
+  var outs2=(parseInt(gm.outs)||0)>=2?'1':'0';   // con 2 outs, "Otro" no necesita saber cual corredor (el inning termina)
+  var kindRow=function(val,ttl,sub,checked,dis){return'<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;margin-bottom:8px;cursor:pointer;'+(dis?'opacity:.45':'')+'"><input type="radio" name="oj-kind" value="'+val+'" '+(checked?'checked ':'')+(dis?'disabled ':'')+'onchange="ojKindToggle()" style="width:18px;height:18px;accent-color:var(--acc)"><div><div style="font-weight:600;font-size:13px">'+ttl+'</div><div style="font-size:11px;color:var(--t3)">'+sub+'</div></div></label>';};
   showM('<div class="mhd"><div class="mtl">&#10060; Out en Jugada &mdash; ¿Cómo fue?</div><button class="bx" onclick="cM()">&#10005;</button></div>'
     +'<div class="mbd">'
-    +'<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;margin-bottom:8px;cursor:pointer"><input type="radio" name="oj-kind" value="other" checked onchange="ojKindToggle()" style="width:18px;height:18px;accent-color:var(--acc)"><div><div style="font-weight:600;font-size:13px">Otro</div><div style="font-size:11px;color:var(--t3)">Out en jugada normal, sin descuento de puntos</div></div></label>'
-    +'<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;margin-bottom:8px;cursor:pointer;'+(noRun?'opacity:.45':'')+'"><input type="radio" name="oj-kind" value="cs" '+(noRun?'disabled':'')+' onchange="ojKindToggle()" style="width:18px;height:18px;accent-color:var(--acc)"><div><div style="font-weight:600;font-size:13px">Robo atrapado</div><div style="font-size:11px;color:var(--t3)">'+(noRun?'Sin corredores en base':'El corredor fue puesto out al intentar robar')+'</div></div></label>'
-    +'<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;margin-bottom:10px;cursor:pointer"><input type="radio" name="oj-kind" value="br" onchange="ojKindToggle()" style="width:18px;height:18px;accent-color:var(--acc)"><div><div style="font-weight:600;font-size:13px">Mal corrido de bases</div><div style="font-size:11px;color:var(--t3)">Descuenta puntos ofensivos al corredor</div></div></label>'
-    +'<div id="oj-br" style="display:none;border-top:1px solid var(--bdr);padding-top:10px">'+runnerHtml
+    +kindRow('other','Otro','Out en jugada normal, sin descuento de puntos',true,false)
+    +kindRow('cs','Robo atrapado',noRun?'Sin corredores en base':'El corredor fue puesto out al intentar robar',false,noRun)
+    +kindRow('br','Mal corrido de bases','Descuenta puntos ofensivos al corredor',false,false)
+    +'<div id="oj-run" data-multi="'+(multi?'1':'0')+'" data-outs2="'+outs2+'" data-forced="'+(forcedBase?'1':'0')+'" style="display:none;border-top:1px solid var(--bdr);padding-top:10px;margin-top:2px">'+runnerHtml+'</div>'
     +'<div id="oj-pts" style="display:none"><div class="fg" style="margin-top:8px"><label class="fl">Puntos a descontar</label><input class="fi" id="oj-brpts" type="number" step="0.5" min="0" value="'+brDefaultPts(gm)+'"></div>'
-    +'<div style="font-size:11px;color:var(--t3);margin-top:4px">Se restan de los puntos ofensivos acumulados del jugador. Pon 0 para no descontar.</div></div></div>'
-    +'</div><div class="mft"><button class="btn bs" onclick="cM()">Cancelar</button><button class="btn bp" onclick="ojKindOk('+(forcedBase?'\''+forcedBase+'\'':'null')+')">Confirmar</button></div>');
+    +'<div style="font-size:11px;color:var(--t3);margin-top:4px">Se restan de los puntos ofensivos acumulados del jugador. Pon 0 para no descontar.</div></div>'
+    +'</div><div class="mft"><button class="btn bs" onclick="cM()">Cancelar</button><button class="btn bp" id="oj-ok" onclick="ojKindOk('+(forcedBase?'\''+forcedBase+'\'':'null')+')">Confirmar</button></div>');
+  ojKindToggle();
 }
-function ojKindToggle(){var k=fv2('oj-kind');var d=document.getElementById('oj-br');if(d)d.style.display=(k==='br'||k==='cs')?'block':'none';var p=document.getElementById('oj-pts');if(p)p.style.display=k==='br'?'block':'none';}
+// Una sola tarjeta: tipo de out + corredor (si hay que elegirlo) + puntos. Un solo Confirmar.
+function ojKindToggle(){
+  var k=fv2('oj-kind');
+  var run=document.getElementById('oj-run');
+  if(run){
+    var multi=run.getAttribute('data-multi')==='1',outs2=run.getAttribute('data-outs2')==='1',forced=run.getAttribute('data-forced')==='1';
+    // "Otro": solo se pregunta el corredor si hay 2+ en base y aun no hay 2 outs (igual que antes). Robo atrapado / mal corrido: siempre se muestra el corredor.
+    var showR=(k==='br'||k==='cs')||(k==='other'&&multi&&!outs2&&!forced);
+    run.style.display=showR?'block':'none';
+  }
+  var p=document.getElementById('oj-pts');if(p)p.style.display=k==='br'?'block':'none';
+}
+var _ojKindBusy=false;
+async function ojKindOk(forcedBase){
+  if(_ojKindBusy)return;   // evita doble toque mientras se registra
+  _ojKindBusy=true;
+  var btn=document.getElementById('oj-ok');if(btn)btn.disabled=true;
+  try{
+    var kind=fv2('oj-kind')||'other';
+    var gm=S.games.filter(function(x){return x.id===S.game;})[0];if(!gm)return;
+    var b0=gm.bases||{};
+    var runEl=document.getElementById('oj-run');
+    var picked=(runEl&&runEl.style.display!=='none')?fv2('oj-brbase'):null;
+    var base=forcedBase||picked;
+    if(!base&&kind!=='other'){var on=['third','second','first'].filter(function(k){return b0[k];});if(on.length===1)base=on[0];}
+    if(kind==='cs'){await _doOutEnJugada(base||null,{cs:1});return;}   // robo atrapado: no descuenta puntos
+    if(kind==='br'){
+      var pts=parseFloat(fv('oj-brpts'));if(isNaN(pts)||pts<0)pts=0;
+      await _doOutEnJugada(base||null,{br:pts});return;
+    }
+    await _doOutEnJugada(base||null);   // "Otro": igual que siempre
+  }finally{
+    _ojKindBusy=false;
+    var b2=document.getElementById('oj-ok');if(b2)b2.disabled=false;   // si no se registro (p. ej. juego ocupado), la tarjeta sigue abierta y se puede reintentar
+  }
+}
 async function ojAfterKind(forcedBase){   // camino "Otro": igual que antes
   var gmRef=S.games.filter(function(x){return x.id===S.game;})[0];if(!gmRef)return;
   var b0=gmRef.bases||{first:null,second:null,third:null};
