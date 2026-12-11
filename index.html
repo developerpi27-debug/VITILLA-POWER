@@ -14054,6 +14054,7 @@ async function _doOutEnJugada(forcedBase,ojOpts){
   if(!canScoreNow(gmRef)){toast('Este juego esta bloqueado por otro anotador.','error');return;}
   // Detalle del out (si el subtorneo lo tiene activo): como fue la jugada, ej. 2-6. Cancelar deja todo como estaba.
   var ojDetail=null;
+  cM();   // la tarjeta de Out en jugada se cierra YA: la de "como fue el out" (posiciones) queda sola al frente
   if(pdOn(gmRef)){
     var _pb0=gmRef.bases||{},_prid=(forcedBase&&_pb0[forcedBase])||_pb0.third||_pb0.second||_pb0.first||null,_prp=_prid?playerOf(_prid):null;
     _rPlayBusy=true;
@@ -19931,6 +19932,58 @@ function playerAwardsHTML(careerPids){
     +'<div class="tw" style="margin-bottom:16px"><table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr><th style="text-align:left">Premio</th><th style="text-align:left">Torneo</th><th style="text-align:left">Equipo</th><th style="text-align:left">Fase</th><th style="text-align:left">Fecha</th></tr></thead><tbody>'
     +rows+'</tbody></table></div>';
 }
+// Detalle de Defensa de un jugador: errores cometidos (con los puntos descontados), puntos otorgados por jugadas defensivas y otros descuentos,
+// en los juegos del alcance actual de Estadisticas (subtorneo / fase / fechas), con fecha y rival.
+function openDefDetailM(idsStr){
+  var ids=String(idsStr||'').split(',').filter(Boolean);if(!ids.length)return;
+  var scope=new Set(window._stDefGids||[]);
+  var plist=ids.map(playerOf).filter(Boolean);if(!plist.length)return;
+  var rep=plist.filter(function(p){return p.active!=='false';})[0]||plist[0];
+  var tnames=[];plist.forEach(function(p){var t=teamOf(p.teamId);if(t&&tnames.indexOf(t.name)<0)tnames.push(t.name);});
+  var gmap={};S.games.forEach(function(g){gmap[g.id]=g;});
+  function dTxt(g){if(!g||!g.date)return'—';var d=String(g.date).split('-');return d.length>=3?d[2]+'/'+d[1]+'/'+d[0]:String(g.date);}
+  function oppById(g,oppId){var t=teamOf(oppId);return'vs '+(t?t.name:'—');}
+  function oppOfDp(g,myTeam){if(!g)return'—';var oppId=String(g.homeTeamId)===String(myTeam)?g.awayTeamId:g.homeTeamId;var t=teamOf(oppId);return'vs '+(t?t.name:'—');}
+  function sortKey(g,inn){return(g&&g.date?String(g.date):'0000')+' '+String(g&&g.time||'')+' '+String(1000+(parseInt(inn)||0));}
+  var errEvs=S.events.filter(function(e){return scope.has(e.gameId)&&ids.indexOf(e.errorFielderId)>=0&&e.unofficial!=='true'&&e.type!=='UNDO';});
+  var dps=(S.defensivePoints||[]).filter(function(d){return scope.has(d.gameId)&&ids.indexOf(d.playerId)>=0;});
+  var used={};
+  var errRows=errEvs.map(function(e){
+    var dp=dps.filter(function(d){return d.relatedEventId===e.id;})[0]||null;if(dp)used[dp.id]=1;
+    var g=gmap[e.gameId];
+    return{g:g,k:sortKey(g,e.inning),opp:oppById(g,e.battingTeamId),inn:e.inning?(e.inning+(e.half==='top'?' &#9650;':' &#9660;')):'—',pts:dp?Number(dp.points)||0:0,reason:dp?dp.reason:''};
+  }).sort(function(a,b){return a.k<b.k?1:-1;});
+  var rest=dps.filter(function(d){return!used[d.id];});
+  var given=rest.filter(function(d){return(Number(d.points)||0)>0;}).map(function(d){var g=gmap[d.gameId];return{k:sortKey(g,0),g:g,opp:oppOfDp(g,d.teamId),pts:Number(d.points)||0,reason:d.reason,by:d.createdBy};}).sort(function(a,b){return a.k<b.k?1:-1;});
+  var other=rest.filter(function(d){return(Number(d.points)||0)<0;}).map(function(d){var g=gmap[d.gameId];return{k:sortKey(g,0),g:g,opp:oppOfDp(g,d.teamId),pts:Number(d.points)||0,reason:d.reason};}).sort(function(a,b){return a.k<b.k?1:-1;});
+  var errPts=errRows.reduce(function(s2,r){return s2+Math.min(0,r.pts);},0);
+  var givenPts=given.reduce(function(s2,r){return s2+r.pts;},0);
+  var otherPts=other.reduce(function(s2,r){return s2+r.pts;},0);
+  var net=errPts+givenPts+otherPts;
+  var pf=function(v){return(v>0?'+':(v<0?'&minus;':''))+Math.abs(v);};
+  var chip=function(lbl,val,col){return'<div style="flex:1;min-width:120px;background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;padding:8px 10px"><div style="font-size:10px;color:var(--t3)">'+lbl+'</div><div style="font-size:18px;font-weight:800;color:'+col+'">'+val+'</div></div>';};
+  var th2='style="text-align:left;font-size:10px;color:var(--t3);padding:4px 6px;white-space:nowrap"';
+  var td2='style="padding:6px;font-size:12px;border-top:1px solid var(--bdr);vertical-align:top"';
+  function table(head,rowsHtml,empty){return rowsHtml?'<div class="tw"><table style="width:100%"><thead><tr>'+head.map(function(h){return'<th '+th2+'>'+h+'</th>';}).join('')+'</tr></thead><tbody>'+rowsHtml+'</tbody></table></div>':'<div style="font-size:12px;color:var(--t3);padding:6px 0">'+empty+'</div>';}
+  var errHtml=errRows.map(function(r){return'<tr><td '+td2+'>'+dTxt(r.g)+'</td><td '+td2+'>'+r.opp+'</td><td '+td2+' style="text-align:center">'+r.inn+'</td><td '+td2+' ><b style="color:'+(r.pts<0?'var(--red)':'var(--t3)')+'">'+(r.pts<0?pf(r.pts):'sin descuento')+'</b></td><td '+td2+'>'+(r.reason?nfEsc(r.reason):'')+'</td></tr>';}).join('');
+  var givenHtml=given.map(function(r){return'<tr><td '+td2+'>'+dTxt(r.g)+'</td><td '+td2+'>'+r.opp+'</td><td '+td2+'><b style="color:var(--grn)">'+pf(r.pts)+'</b></td><td '+td2+'>'+(r.reason?nfEsc(r.reason):'')+'</td></tr>';}).join('');
+  var otherHtml=other.map(function(r){return'<tr><td '+td2+'>'+dTxt(r.g)+'</td><td '+td2+'>'+r.opp+'</td><td '+td2+'><b style="color:var(--red)">'+pf(r.pts)+'</b></td><td '+td2+'>'+(r.reason?nfEsc(r.reason):'')+'</td></tr>';}).join('');
+  showM('<div class="mhd"><div class="mtl">&#128737; Defensa &mdash; #'+(rep.number||'?')+' '+nfEsc(rep.name)+'</div><button class="bx" onclick="cM()">&#10005;</button></div>'
+    +'<div class="mbd">'
+    +'<div style="font-size:12px;color:var(--t3);margin-bottom:10px">'+nfEsc(tnames.join(', '))+' &middot; solo juegos del filtro actual de Estadísticas</div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'
+    +chip('Errores',errRows.length,errRows.length?'var(--red)':'inherit')
+    +chip('Pts quitados por errores',errPts?pf(errPts):'0',errPts?'var(--red)':'inherit')
+    +chip('Pts por jugadas defensivas',givenPts?pf(givenPts):'0',givenPts?'var(--grn)':'inherit')
+    +chip('Neto defensivo',pf(net)||'0',net>0?'var(--grn)':(net<0?'var(--red)':'inherit'))
+    +'</div>'
+    +'<div style="font-size:12px;font-weight:700;margin:4px 0">&#10060; Errores cometidos</div>'
+    +table(['Fecha','Rival','Ent.','Puntos','Motivo'],errHtml,'Sin errores en este filtro.')
+    +'<div style="font-size:12px;font-weight:700;margin:14px 0 4px">&#11088; Jugadas defensivas (puntos otorgados)</div>'
+    +table(['Fecha','Rival','Puntos','Justificación'],givenHtml,'Sin puntos por jugadas defensivas en este filtro.')
+    +(other.length?'<div style="font-size:12px;font-weight:700;margin:14px 0 4px">&#9888; Otros descuentos</div>'+table(['Fecha','Rival','Puntos','Motivo'],otherHtml,''):'')
+    +'</div><div class="mft"><button class="btn bs" onclick="cM()">Cerrar</button></div>');
+}
 function openPlayerStatsM(pid,role){
   if(!pid)return;
   var p=playerOf(pid);if(!p)return;
@@ -20710,7 +20763,7 @@ function pgStats(tid,sBy,pSBy){
   if(tid!==undefined) setSharedTour(tid);
   _ST.tourId=sharedTourId();
   if(sBy!==undefined){if(_ST.sortBy===sBy)_ST.sortDir*=-1;else{_ST.sortBy=sBy;_ST.sortDir=-1;}}
-  if(pSBy!==undefined){if(_ST.pitSortBy===pSBy)_ST.pitSortDir*=-1;else{_ST.pitSortBy=pSBy;_ST.pitSortDir=(pSBy==='war'?-1:1);}}
+  if(pSBy!==undefined){if(_ST.pitSortBy===pSBy)_ST.pitSortDir*=-1;else{_ST.pitSortBy=pSBy;_ST.pitSortDir=((pSBy==='war'||pSBy==='jj')?-1:1);}}
   var tSBy=arguments[3];
   if(tSBy!==undefined){if(_ST.tmSortBy===tSBy)_ST.tmSortDir*=-1;else{_ST.tmSortBy=tSBy;_ST.tmSortDir=(tSBy==='pct'||tSBy==='w'||tSBy==='rf'||tSBy==='dif'||tSBy==='gp')?-1:1;}}
   var dSBy=arguments[4];
@@ -20787,6 +20840,7 @@ function pgStats(tid,sBy,pSBy){
     var teamNamesST=[];relatedIds.map(playerOf).filter(function(x){return x;}).forEach(function(r){var tm=teamOf(r.teamId);if(tm&&teamNamesST.indexOf(tm.name)<0)teamNamesST.push(tm.name);});
     playerGroupsST.push({rep:activeRec||playerOf(relatedIds[0])||p,ids:relatedIds,teamNames:teamNamesST});
   });
+  var _luBatScope=S.lineups.filter(function(l){return _gidSet.has(l.gameId);});   // para JJ (juegos jugados)
   var ps=playerGroupsST.map(function(pg){
     var p=pg.rep;var ids=pg.ids;
     var pe=_evsOfBat(ids);
@@ -20805,7 +20859,11 @@ function pgStats(tid,sBy,pSBy){
     var ef=_sumBy(_errBy,ids);   // = evs.filter(errorFielderId en ids).length
     var avg=vb>0?h/vb:0;var obp=(vb+bb)>0?(h+bb)/(vb+bb):0;var slg=vb>0?(h-h2-h3-hr+h2*2+h3*3+hr*4)/vb:0;
     var tm=teamOf(p.teamId);
-    return{p:p,tm:tm,teamNames:pg.teamNames,vb:vb,h:h,h2:h2,h3:h3,hr:hr,rbi:rbi,r:r,bb:bb,k:k,sb:sb,avg:avg,obp:obp,slg:slg,war:_warE.bat(ids).war};
+    var ta=pe.filter(function(e){return['OJ','SB','WP','BK','PB','AT'].indexOf(e.type)<0;}).length;   // TA = total de apariciones (igual que en Premiaciones)
+    var bbi=pe.filter(function(e){return e.type==='BB'&&e.subData&&e.subData.ibb;}).length;   // BBI = bases por bolas intencionales
+    var _gsJ={};pe.forEach(function(e){_gsJ[e.gameId]=1;});_luBatScope.forEach(function(l){if(l.players&&l.players.some(function(x){return ids.indexOf(x.playerId)>=0;}))_gsJ[l.gameId]=1;});
+    var jj=Object.keys(_gsJ).length;   // JJ = juegos jugados (en alineacion o con aparicion)
+    return{p:p,tm:tm,teamNames:pg.teamNames,jj:jj,ta:ta,vb:vb,h:h,h2:h2,h3:h3,hr:hr,rbi:rbi,r:r,bb:bb,bbi:bbi,k:k,sb:sb,avg:avg,obp:obp,slg:slg,war:_warE.bat(ids).war};
   }).filter(function(s){return s.vb>0;}).sort(function(a,b){
     // Orden por nombre de jugador (columna "Jugador"): comparacion alfabetica en vez de
     // resta numerica, manteniendo la misma convencion b-a que usan las columnas numericas
@@ -20866,7 +20924,7 @@ function pgStats(tid,sBy,pSBy){
       return{ip:sip,h:sh,er:ser,bb:sbb,k:sk,w:sw,l:sl,era:sera,whip:swhip,gp:spe.length};
     }
     var homeS=pitSplit(true),awayS=pitSplit(false);
-    return{p:p,tm:tm,teamNames:pg.teamNames,ip:ip,h:h,r:r,er:er,bb:bb,k:k,hr:hr,w:w,l:l,sv:sv,era:eraNum,whip:whipNum,baa:baaNum,homeS:homeS,awayS:awayS,war:_warE.pit(ids).war};
+    return{p:p,tm:tm,teamNames:pg.teamNames,jj:[...new Set(pe.map(function(e){return e.gameId;}))].length,ip:ip,h:h,r:r,er:er,bb:bb,k:k,hr:hr,w:w,l:l,sv:sv,era:eraNum,whip:whipNum,baa:baaNum,homeS:homeS,awayS:awayS,war:_warE.pit(ids).war};
   }).sort(function(a,b){
     var col=_ST.pitSortBy;
     // Orden por nombre de pitcher: comparacion alfabetica en vez de resta numerica.
@@ -20899,6 +20957,7 @@ function pgStats(tid,sBy,pSBy){
     return'<tr>'
       +'<td style="cursor:pointer;color:var(--acc)" data-pid="'+pid+'" data-role="pitcher" onclick="openPlayerStatsM(this.dataset.pid,this.dataset.role)"><b>#'+(s.p?s.p.number||'?':'?')+' '+(s.p?s.p.name:'?')+'</b>'+_fireP+'</td>'
       +'<td style="font-size:11px;white-space:nowrap">'+((s.teamNames&&s.teamNames.length>1)?s.teamNames.join(', '):(s.tm?s.tm.name:'—'))+'</td>'
+      +'<td style="text-align:center">'+s.jj+'</td>'
       +'<td style="text-align:center;color:var(--grn);font-weight:'+(s.w>0?700:400)+'">'+s.w+'</td>'
       +'<td style="text-align:center;color:'+(s.l>0?'var(--red)':'inherit')+'">'+s.l+'</td>'
       +'<td style="text-align:center">'+s.sv+'</td>'
@@ -21005,6 +21064,7 @@ function pgStats(tid,sBy,pSBy){
     defGroupsST.push({rep:activeRec||p,ids:relatedIds,teamNames:teamNamesDef});
   });
   var _luScopeST=S.lineups.filter(function(l){return _gidSet.has(l.gameId);});
+  window._stDefGids=Array.from(_gidSet);   // alcance actual (subtorneo, fase, fechas) para el detalle de Defensa
   var defData=defGroupsST.map(function(pg){
     var p=pg.rep,ids=pg.ids;
     var e=_sumBy(_errBy,ids);   // = evs.filter(errorFielderId en ids).length
@@ -21016,7 +21076,7 @@ function pgStats(tid,sBy,pSBy){
     });
     var pos='';lu.forEach(function(l){var lp=l.players&&l.players.filter(function(x){return ids.indexOf(x.playerId)>=0;});if(lp&&lp.length){pos=lp[lp.length-1].position||'';}});
     if(!pos){var pp=playerOf(p.id);pos=pp&&pp.position||'OF';}
-    return{p:p,tm:teamOf(p.teamId),teamNames:pg.teamNames,e:e,pos:pos};
+    return{p:p,tm:teamOf(p.teamId),teamNames:pg.teamNames,e:e,pos:pos,ids:ids};
   }).sort(function(a,b){
     if(_ST.defSortBy==='name'){
       var an=(a.p&&a.p.name||'').toLowerCase(),bn=(b.p&&b.p.name||'').toLowerCase();
@@ -21025,7 +21085,7 @@ function pgStats(tid,sBy,pSBy){
     return _ST.defSortDir*(b[_ST.defSortBy]-a[_ST.defSortBy]);
   });
   var defRows=defData.map(function(s){
-    return'<tr><td><b>#'+(s.p.number||'?')+' '+s.p.name+'</b></td><td style="font-size:12px;white-space:nowrap">'+((s.teamNames&&s.teamNames.length>1)?s.teamNames.join(', '):(s.tm?s.tm.name:'—'))+'</td>'
+    return'<tr style="cursor:pointer" data-ids="'+s.ids.join(',')+'" onclick="openDefDetailM(this.dataset.ids)"><td style="color:var(--acc)"><b>#'+(s.p.number||'?')+' '+s.p.name+'</b></td><td style="font-size:12px;white-space:nowrap">'+((s.teamNames&&s.teamNames.length>1)?s.teamNames.join(', '):(s.tm?s.tm.name:'—'))+'</td>'
       +'<td style="text-align:center;color:'+(s.e>0?'var(--red)':'inherit')+';font-weight:'+(s.e>0?700:400)+'">'+s.e+'</td>'
       +'<td style="text-align:center"><span class="chip">'+s.pos+'</span></td></tr>';
   }).join('');
@@ -21040,23 +21100,24 @@ function pgStats(tid,sBy,pSBy){
     +'<button class="btn bs bsm" onclick="doExportTeamStatsPDF()">&#128202; Generar Estadisticas</button>'
     +'<input class="fi" id="stats-search" placeholder="&#128269; Buscar jugador..." value="'+(_ST.search||'')+'" oninput="_ST.search=this.value;filterStatsDisplay()" style="width:180px"></div></div>'
     +'<div class="tabs">'    +'<div class="tab'+(_ST.activeTab==='st-b'?' on':'')+'" onclick="_ST.activeTab=&quot;st-b&quot;;showTab(this,&quot;st-b&quot;)">&#127952; Bateo</div>'    +'<div class="tab'+(_ST.activeTab==='st-d'?' on':'')+'" onclick="_ST.activeTab=&quot;st-d&quot;;showTab(this,&quot;st-d&quot;)">&#129354; Defensa</div>'    +'<div class="tab'+(_ST.activeTab==='st-p'?' on':'')+'" onclick="_ST.activeTab=&quot;st-p&quot;;showTab(this,&quot;st-p&quot;)">&#9918; Pitcheo</div>'    +'<div class="tab'+(_ST.activeTab==='st-t'?' on':'')+'" onclick="_ST.activeTab=&quot;st-t&quot;;showTab(this,&quot;st-t&quot;)">&#127970; Equipos</div>'    +'</div>'
-    +'<div id="st-b" style="'+(_ST.activeTab==='st-b'?'':'display:none')+'"><div class="card"><div class="tw"><table><thead><tr>'+th('name','Jugador')+'<th>Equipo</th>'+th('vb','VB')+th('h','H')+th('h2','2B')+th('h3','3B')+th('hr','HR')+th('r','R')+th('rbi','RBI')+th('bb','BB')+th('k','K')+th('sb','SB')+th('avg','AVG')+th('obp','OBP')+th('slg','SLG')+th('war','WAR')+'</tr></thead><tbody>'
+    +'<div id="st-b" style="'+(_ST.activeTab==='st-b'?'':'display:none')+'"><div class="card"><div class="tw"><table><thead><tr>'+th('name','Jugador')+'<th>Equipo</th>'+th('jj','JJ')+th('ta','TA')+th('vb','VB')+th('h','H')+th('h2','2B')+th('h3','3B')+th('hr','HR')+th('r','R')+th('rbi','RBI')+th('bb','BB')+th('bbi','BBI')+th('k','K')+th('sb','SB')+th('avg','AVG')+th('obp','OBP')+th('slg','SLG')+th('war','WAR')+'</tr></thead><tbody>'
     +(ps.map(function(s){
       var _pid=s.p.id||'';
       var _fireB=(_activeBatIds[s.p.id]!==undefined)?'<span title="Racha activa: '+_activeBatIds[s.p.id]+' hits consecutivos" style="margin-left:4px;font-size:13px;vertical-align:middle;cursor:default">&#128293;</span>':'';
       return'<tr><td style="cursor:pointer;color:var(--acc)" data-pid="'+_pid+'" data-role="batter" onclick="openPlayerStatsM(this.dataset.pid,this.dataset.role)"><b>#'+(s.p.number||'?')+' '+s.p.name+'</b>'+_fireB+'</td><td><span style="font-size:12px;white-space:nowrap">'+((s.teamNames&&s.teamNames.length>1)?s.teamNames.join(', '):(s.tm?s.tm.name:'—'))+'</td>'
+        +'<td style="text-align:center">'+s.jj+'</td><td style="text-align:center">'+s.ta+'</td>'
         +'<td style="text-align:center">'+s.vb+'</td><td style="text-align:center">'+s.h+'</td>'
         +'<td style="text-align:center">'+s.h2+'</td><td style="text-align:center">'+s.h3+'</td>'
         +'<td style="text-align:center;color:'+(s.hr>0?'var(--red)':'inherit')+';font-weight:'+(s.hr>0?700:400)+'">'+s.hr+'</td>'
         +'<td style="text-align:center;color:'+(s.r>0?'var(--acc)':'inherit')+';font-weight:'+(s.r>0?700:400)+'">'+s.r+'</td>'
         +'<td style="text-align:center;color:'+(s.rbi>0?'var(--grn)':'inherit')+';font-weight:'+(s.rbi>0?700:400)+'">'+s.rbi+'</td>'
-        +'<td style="text-align:center">'+s.bb+'</td><td style="text-align:center">'+s.k+'</td><td style="text-align:center">'+s.sb+'</td>'
+        +'<td style="text-align:center">'+s.bb+'</td><td style="text-align:center">'+s.bbi+'</td><td style="text-align:center">'+s.k+'</td><td style="text-align:center">'+s.sb+'</td>'
         +'<td style="text-align:center;font-weight:700;color:'+(_ST.sortBy==='avg'?'var(--acc)':'inherit')+'">'+s.avg.toFixed(3)+'</td>'
         +'<td style="text-align:center">'+s.obp.toFixed(3)+'</td><td style="text-align:center">'+s.slg.toFixed(3)+'</td>'+warCell(s.war)+'</tr>';
-    }).join('')||'<tr><td colspan="16"><div class="empty">Sin estadisticas</div></td></tr>')
+    }).join('')||'<tr><td colspan="19"><div class="empty">Sin estadisticas</div></td></tr>')
     +'</tbody></table></div><div style="font-size:11px;color:var(--t3);padding:8px 14px">'+WAR_NOTE+'</div></div></div>'
-    +'<div id="st-p" style="'+(_ST.activeTab==='st-p'?'':'display:none')+'"><div class="card"><div class="tw"><table><thead><tr>'+pth('name','Pitcher')+'<th>Equipo</th>'+pth('w','G')+pth('l','P')+pth('sv','S')+pth('ip','IP')+pth('h','H')+pth('r','R')+pth('er','ER')+pth('bb','BB')+pth('k','K')+pth('hr','HR')+pth('era','ERA')+pth('whip','WHIP')+pth('baa','AVG Cont.')+pth('war','WAR')+'<th style="text-align:center;font-size:10px">&#9992; RUTA<br><span style="font-size:9px">G-P / ERA</span></th><th style="text-align:center;font-size:10px">&#127968; LOCAL<br><span style="font-size:9px">G-P / ERA</span></th></tr></thead><tbody>'
-    +(pitRows||'<tr><td colspan="16"><div class="empty">Sin estadisticas de pitcheo</div></td></tr>')
+    +'<div id="st-p" style="'+(_ST.activeTab==='st-p'?'':'display:none')+'"><div class="card"><div class="tw"><table><thead><tr>'+pth('name','Pitcher')+'<th>Equipo</th>'+pth('jj','JJ')+pth('w','G')+pth('l','P')+pth('sv','S')+pth('ip','IP')+pth('h','H')+pth('r','R')+pth('er','ER')+pth('bb','BB')+pth('k','K')+pth('hr','HR')+pth('era','ERA')+pth('whip','WHIP')+pth('baa','AVG Cont.')+pth('war','WAR')+'<th style="text-align:center;font-size:10px">&#9992; RUTA<br><span style="font-size:9px">G-P / ERA</span></th><th style="text-align:center;font-size:10px">&#127968; LOCAL<br><span style="font-size:9px">G-P / ERA</span></th></tr></thead><tbody>'
+    +(pitRows||'<tr><td colspan="17"><div class="empty">Sin estadisticas de pitcheo</div></td></tr>')
     +'</tbody></table></div><div style="font-size:11px;color:var(--t3);padding:8px 14px">'+WAR_NOTE+'</div></div></div>'
     +'<div id="st-t" style="'+(_ST.activeTab==='st-t'?'':'display:none')+'"><div class="card"><div class="tw"><table><thead><tr>'
     +'<th>Equipo</th>'+tth('gp','JJ')+tth('w','G')+tth('l','P')+tth('pct','PCT')+tth('rf','RF')+tth('ra','RC')+tth('dif','DIF')+tth('rh','H')+tth('re','E')+tth('avg','AVG')+tth('hr','HR')+tth('rbi','RBI')+tth('bb','BB')+tth('k','K')+tth('era','ERA')
@@ -25878,8 +25939,12 @@ function doExportTeamStatsPDF(){
 
   function battingRowsFor(teamId){
     var pls=S.players.filter(function(p){return p.teamId===teamId;}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});
+    var _ogSet=new Set(officialGids);var _luEx=S.lineups.filter(function(l){return _ogSet.has(l.gameId);});
+    function jjOf(ids,pe){var gs={};pe.forEach(function(e){gs[e.gameId]=1;});_luEx.forEach(function(l){if(l.players&&l.players.some(function(x){return ids.indexOf(x.playerId)>=0;}))gs[l.gameId]=1;});return Object.keys(gs).length;}
     function calcBat(pe){
       var vb=pe.filter(function(e){return['BB','HBP','SAC','OJ','SB','WP','BK','PB','AT'].indexOf(e.type)<0;}).length;
+      var ta=pe.filter(function(e){return['OJ','SB','WP','BK','PB','AT'].indexOf(e.type)<0;}).length;
+      var bbi=pe.filter(function(e){return e.type==='BB'&&e.subData&&e.subData.ibb;}).length;
       var h=pe.filter(function(e){return['H1','H2','H3','HR'].indexOf(e.type)>=0;}).length;
       var h2=pe.filter(function(e){return e.type==='H2';}).length;
       var h3=pe.filter(function(e){return e.type==='H3';}).length;
@@ -25888,16 +25953,16 @@ function doExportTeamStatsPDF(){
       var bb=pe.filter(function(e){return e.type==='BB'||e.type==='HBP';}).length;
       var k=pe.filter(function(e){return e.type==='K';}).length;
       var sb=pe.filter(function(e){return e.type==='SB';}).length;
-      return{vb:vb,h:h,h2:h2,h3:h3,hr:hr,rbi:rbi,bb:bb,k:k,sb:sb,avg:vb>0?h/vb:0,obp:(vb+bb)>0?(h+bb)/(vb+bb):0,slg:vb>0?(h+h2+2*h3+3*hr)/vb:0};
+      return{vb:vb,ta:ta,bbi:bbi,h:h,h2:h2,h3:h3,hr:hr,rbi:rbi,bb:bb,k:k,sb:sb,avg:vb>0?h/vb:0,obp:(vb+bb)>0?(h+bb)/(vb+bb):0,slg:vb>0?(h+h2+2*h3+3*hr)/vb:0};
     }
-    function rowHtml(nameCell,st,r,sub,war){
+    function rowHtml(nameCell,st,r,sub,war,jj){
       var td=function(v,extra){return'<td style="text-align:center'+(sub?';font-size:10px;color:#94a3b8':(extra||''))+'">'+v+'</td>';};
       return'<tr><td'+(sub?' style="padding-left:22px;font-size:10px;color:#94a3b8;font-style:italic"':'')+'>'+nameCell+'</td>'
-        +td(st.vb)+td(st.h)+td(st.h2)+td(st.h3)
+        +td(jj)+td(st.ta)+td(st.vb)+td(st.h)+td(st.h2)+td(st.h3)
         +td(st.hr,';color:'+(st.hr>0?'#ef4444':'inherit'))
         +td(r,';color:'+(r>0?'#f5a623':'inherit'))
         +td(st.rbi,';color:'+(st.rbi>0?'#22c55e':'inherit'))
-        +td(st.bb)+td(st.k)+td(st.sb)
+        +td(st.bb)+td(st.bbi)+td(st.k)+td(st.sb)
         +'<td style="text-align:center;font-weight:700;color:'+(sub?'#64748b':'#f5a623')+'">'+st.avg.toFixed(3)+'</td>'
         +td(st.obp.toFixed(3))+td(st.slg.toFixed(3))
         +'<td style="text-align:center;font-weight:700;color:'+(sub?'#64748b':(war>0.0049?'#22c55e':(war<-0.0049?'#ef4444':'inherit')))+(sub?';font-size:10px':'')+'">'+(war<0?'-':'')+Math.abs(war).toFixed(2)+'</td></tr>';
@@ -25923,19 +25988,19 @@ function doExportTeamStatsPDF(){
         if(!pe.length)return''; // jugador sin ninguna aparicion en el subtorneo: se omite de bateo
         var st=calcBat(pe);
         var r=countRunsScored(evsEx,[p.id]);
-        return rowHtml('<b>#'+(p.number||'?')+' '+p.name+'</b>',st,r,false,_warX.bat([p.id]).war);
+        return rowHtml('<b>#'+(p.number||'?')+' '+p.name+'</b>',st,r,false,_warX.bat([p.id]).war,jjOf([p.id],pe));
       }
       var allIds=[p.id].concat(others);
       var peAll=evsEx.filter(function(e){return allIds.indexOf(e.batterId)>=0;});
       if(!peAll.length)return'';
       var stAll=calcBat(peAll);
       var rAll=countRunsScored(evsEx,allIds);
-      var html=rowHtml('<b>#'+(p.number||'?')+' '+p.name+'</b>',stAll,rAll,false,_warX.bat(allIds).war);
+      var html=rowHtml('<b>#'+(p.number||'?')+' '+p.name+'</b>',stAll,rAll,false,_warX.bat(allIds).war,jjOf(allIds,peAll));
       others.forEach(function(oid){
         var ope=evsEx.filter(function(e){return e.batterId===oid;});
         if(!ope.length)return;
         var op=playerOf(oid),ot=op?teamOf(op.teamId):null;
-        html+=rowHtml('&#8627; '+(ot?ot.name:'Equipo anterior')+' (este subtorneo)',calcBat(ope),countRunsScored(evsEx,[oid]),true,_warX.bat([oid]).war);
+        html+=rowHtml('&#8627; '+(ot?ot.name:'Equipo anterior')+' (este subtorneo)',calcBat(ope),countRunsScored(evsEx,[oid]),true,_warX.bat([oid]).war,jjOf([oid],ope));
       });
       return html;
     }).filter(Boolean).join('');
@@ -25952,12 +26017,12 @@ function doExportTeamStatsPDF(){
       var w=pe.filter(function(e){return e.decision==='W';}).length;
       var l=pe.filter(function(e){return e.decision==='L';}).length;
       var sv=pe.filter(function(e){return e.decision==='S';}).length;
-      return{ip:ip,h:h,er:er,bb:bb,k:k,hr:hr,w:w,l:l,sv:sv,era:ip>0?calcPitcherERA(pe):null,whip:ip>0?(h+bb)/ip:null};
+      return{jj:[...new Set(pe.map(function(e){return e.gameId;}))].length,ip:ip,h:h,er:er,bb:bb,k:k,hr:hr,w:w,l:l,sv:sv,era:ip>0?calcPitcherERA(pe):null,whip:ip>0?(h+bb)/ip:null};
     }
     function rowHtml(nameCell,st,sub,war){
       var td=function(v,extra){return'<td style="text-align:center'+(sub?';font-size:10px;color:#94a3b8':(extra||''))+'">'+v+'</td>';};
       return'<tr><td'+(sub?' style="padding-left:22px;font-size:10px;color:#94a3b8;font-style:italic"':'')+'>'+nameCell+'</td>'
-        +td(st.w,';color:'+(!sub?'#22c55e':'inherit'))+td(st.l,';color:'+(st.l>0&&!sub?'#ef4444':'inherit'))
+        +td(st.jj)+td(st.w,';color:'+(!sub?'#22c55e':'inherit'))+td(st.l,';color:'+(st.l>0&&!sub?'#ef4444':'inherit'))
         +td(st.sv)+'<td style="text-align:center;font-weight:'+(sub?'400':'700')+(sub?';font-size:10px;color:#94a3b8':'')+'">'+st.ip.toFixed(1)+'</td>'
         +td(st.h)+td(st.er,';color:'+(st.er>0&&!sub?'#ef4444':'inherit'))
         +td(st.bb)+td(st.k,';color:'+(st.k>0&&!sub?'#22c55e':'inherit'))
@@ -26001,18 +26066,18 @@ function doExportTeamStatsPDF(){
     var pRows=pitchingRowsFor(tm.id);
     bodyHtml+='<div class="section-title">&#127944; '+tm.name+'</div>';
     bodyHtml+='<div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">&#127952; BATEO</div>'
-      +'<table><thead><tr><th>Jugador</th><th style="text-align:center">VB</th><th style="text-align:center">H</th>'
+      +'<table><thead><tr><th>Jugador</th><th style="text-align:center">JJ</th><th style="text-align:center">TA</th><th style="text-align:center">VB</th><th style="text-align:center">H</th>'
       +'<th style="text-align:center">2B</th><th style="text-align:center">3B</th><th style="text-align:center">HR</th>'
-      +'<th style="text-align:center">R</th><th style="text-align:center">RBI</th><th style="text-align:center">BB</th>'
+      +'<th style="text-align:center">R</th><th style="text-align:center">RBI</th><th style="text-align:center">BB</th><th style="text-align:center">BBI</th>'
       +'<th style="text-align:center">K</th><th style="text-align:center">SB</th><th style="text-align:center">AVG</th><th style="text-align:center">OBP</th><th style="text-align:center">SLG</th><th style="text-align:center">WAR</th></tr></thead><tbody>'
-      +(bRows||'<tr><td colspan="14" style="text-align:center;color:#64748b">Sin apariciones al bate registradas</td></tr>')
+      +(bRows||'<tr><td colspan="17" style="text-align:center;color:#64748b">Sin apariciones al bate registradas</td></tr>')
       +'</tbody></table>';
     bodyHtml+='<div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:4px">&#9918; PITCHEO</div>'
-      +'<table><thead><tr><th>Jugador</th><th style="text-align:center">G</th><th style="text-align:center">P</th>'
+      +'<table><thead><tr><th>Jugador</th><th style="text-align:center">JJ</th><th style="text-align:center">G</th><th style="text-align:center">P</th>'
       +'<th style="text-align:center">SV</th><th style="text-align:center">IP</th><th style="text-align:center">H</th>'
       +'<th style="text-align:center">ER</th><th style="text-align:center">BB</th><th style="text-align:center">K</th>'
       +'<th style="text-align:center">HR</th><th style="text-align:center">ERA</th><th style="text-align:center">WHIP</th><th style="text-align:center">WAR</th></tr></thead><tbody>'
-      +(pRows||'<tr><td colspan="12" style="text-align:center;color:#64748b">Sin entradas lanzadas registradas</td></tr>')
+      +(pRows||'<tr><td colspan="13" style="text-align:center;color:#64748b">Sin entradas lanzadas registradas</td></tr>')
       +'</tbody></table>';
   });
 
@@ -26024,7 +26089,7 @@ function doExportTeamStatsPDF(){
     +'<div class="sub2">Generado: '+nowStr+' &middot; '+teamsEx.length+' equipo(s)</div></div>'
     +'<div style="margin-left:auto;text-align:right"><div style="font-size:18px;font-weight:800;color:#f5a623">&#9889; '+brandName()+'</div><div style="font-size:10px;color:#94a3b8">Informe Estadistico por Equipo</div></div></div>'
     +bodyHtml
-    +'<div style="font-size:9px;color:#94a3b8;margin-top:10px;line-height:1.4">'+WAR_NOTE+' OBP = (H+BB)/(VB+BB). SLG = bases totales/VB.</div>'
+    +'<div style="font-size:9px;color:#94a3b8;margin-top:10px;line-height:1.4">'+WAR_NOTE+' JJ = juegos jugados. TA = total de apariciones. BBI = bases por bolas intencionales. OBP = (H+BB)/(VB+BB). SLG = bases totales/VB.</div>'
     +'<div class="footer">&#9889; '+brandName()+' &nbsp;&middot;&nbsp; Estadisticas por equipo &nbsp;&middot;&nbsp; '+nowStr+'</div>'
     +'</body></html>';
   vpExportReport(html);
