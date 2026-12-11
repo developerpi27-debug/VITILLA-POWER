@@ -5638,7 +5638,7 @@ function openTM(id){
     +'<div class="fr c2"><div class="fg"><label class="fl">Mínimo de Turnos al Bate (TA)</label><input class="fi" id="tamvb" type="number" min="1" value="'+(t.awardMinVb!==undefined&&t.awardMinVb!==null?t.awardMinVb:8)+'"></div>'
     +'<div class="fg"><label class="fl">Mínimo de Entradas Lanzadas (IP)</label><input class="fi" id="tamip" type="number" min="1" step="0.1" value="'+(t.awardMinIp!==undefined&&t.awardMinIp!==null?t.awardMinIp:5)+'"></div></div>'
     +'<div class="fr c2"><div class="fg"><label class="fl">Mínimo de Juegos en Posición (Guante de Oro)</label><input class="fi" id="tamgg" type="number" min="1" value="'+(t.awardMinGg!==undefined&&t.awardMinGg!==null?t.awardMinGg:2)+'"></div></div>'
-    +'<div class="fr c2" style="margin-top:8px">'+'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+'<input type="checkbox" id="tamvpbat" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.mvpIncludeBat===false?'':'checked')+'>'+'<span>Incluir puntos de <b>bateo</b> en el MVP</span></label></div>'+'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+'<input type="checkbox" id="tamvppit" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.mvpIncludePit===false?'':'checked')+'>'+'<span>Incluir puntos de <b>pitcheo</b> en el MVP</span></label></div>'+'</div>'+'<div class="alert ai" style="font-size:12px"><b>TA</b> = total de apariciones al bate (VB + bases por bolas + golpeados + sacrificios). El mínimo de TA aplica a Bate de Oro, Bate de Plata y MVP. Estos umbrales determinan quién califica como candidato en el análisis automático del módulo de Premiaciones para este subtorneo.</div>'
+    +'<div class="fr c2" style="margin-top:8px">'+'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+'<input type="checkbox" id="tamvpbat" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.mvpIncludeBat===false?'':'checked')+'>'+'<span>Incluir puntos de <b>bateo</b> en el MVP</span></label></div>'+'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+'<input type="checkbox" id="tamvppit" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.mvpIncludePit===false?'':'checked')+'>'+'<span>Incluir puntos de <b>pitcheo</b> en el MVP</span></label></div>'+'</div>'+'<div class="fr c2" style="margin-top:4px"><div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'+'<input type="checkbox" id="tamvpwar" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.mvpIncludeWar===true?'checked':'')+'>'+'<span>Incluir <b>WAR</b> en el MVP</span></label></div></div>'+'<div class="alert ai" style="font-size:12px">Lo que marques arriba se <b>suma</b>: puntos de bateo + puntos de pitcheo + WAR. En Premiaciones se muestra el total y, debajo, el detalle de cuánto viene de puntos y cuánto de WAR. Si solo marcas WAR, el MVP se decide por WAR. El mínimo de TA se mantiene igual.</div>'+'<div class="alert ai" style="font-size:12px"><b>TA</b> = total de apariciones al bate (VB + bases por bolas + golpeados + sacrificios). El mínimo de TA aplica a Bate de Oro, Bate de Plata y MVP. Estos umbrales determinan quién califica como candidato en el análisis automático del módulo de Premiaciones para este subtorneo.</div>'
     +'<hr class="sep"><div style="font-size:11px;font-weight:700;color:var(--t3);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">&#129351; LIDERES (umbrales mínimos)</div>'
     +'<div class="alert ai" style="font-size:12px"><b>TA</b> = total de apariciones al bate (VB + bases por bolas + golpeados + sacrificios). Estos umbrales determinan qué jugadores aparecen en las tarjetas de <b>SLG y AVG</b> (bateo) y <b>ERA, WHIP y AVG contra</b> (pitcheo, por rol: abridores, relevistas y cerradores, cada uno con su propio mínimo de IP) de los módulos de Lideres y Lideres de Por Vida — el resto de las tarjetas (HR, RBI, Hits, K, Victorias, etc.) nunca aplican mínimo. Se configuran por separado para Serie Regular, Playoffs y Serie Final (0 = sin mínimo).</div>'
     +'<div class="fg" style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">'
@@ -5679,6 +5679,10 @@ function openTM(id){
     +'<div class="fg"><label class="fl">BB (otorgada)</label><input class="fi" id="tapbbpit" type="number" step="0.5" value="'+(t.asPtsBbPit!==undefined&&t.asPtsBbPit!==null?t.asPtsBbPit:1)+'"></div>'
     +'<div class="fg"><label class="fl">L (derrota)</label><input class="fi" id="taplpit" type="number" step="0.5" value="'+(t.asPtsLPit!==undefined&&t.asPtsLPit!==null?t.asPtsLPit:2)+'"></div></div>'
     +'<div class="alert ai" style="font-size:12px">Estos puntos determinan los candidatos a MVP, Cy Young, Novato del Año, MVP Serie Final y el Top 3 por posición del Juego de Estrellas, visibles en el módulo de Premiaciones.</div>'
+    +'<hr class="sep"><div style="font-size:11px;font-weight:700;color:var(--t3);letter-spacing:1px;text-transform:uppercase;margin-bottom:10px">&#127942; RANKINGS (jugadores)</div>'
+    +'<div class="fr c2"><div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px"><input type="checkbox" id="tarkpts" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.rankIncludePts===false?'':'checked')+'><span>Rankings: considerar <b>puntos</b> (como hasta ahora)</span></label></div>'
+    +'<div class="fg"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px"><input type="checkbox" id="tarkwar" style="width:16px;height:16px;accent-color:var(--acc)" '+(t.rankIncludeWar===true?'checked':'')+'><span>Rankings: considerar <b>WAR</b></span></label></div></div>'
+    +'<div class="alert ai" style="font-size:12px">Si marcas ambos, el ranking de bateadores y lanzadores se ordena por puntos + WAR (cada fila muestra el detalle). Si marcas solo WAR, se ordena por WAR. Si no marcas ninguno, se usan puntos. El ranking de equipos sigue por puntos.</div>'
     +'<div style="font-size:11px;color:var(--acc);margin:12px 0 8px">&#127919; Bonos SOLO para la Liga de Fantasía (0 = no suma; no afectan Rankings ni Premiaciones)</div>'
     +'<div class="fr c3"><div class="fg"><label class="fl">Grand slam (HR con bases llenas)</label><input class="fi" id="tapgs" type="number" min="0" step="0.5" value="'+(t.asPtsGrandSlam||0)+'"></div>'
     +'<div class="fg"><label class="fl">Juego perfecto (pitcher ganador)</label><input class="fi" id="tapperfect" type="number" min="0" step="0.5" value="'+(t.asPtsPerfectGame||0)+'"></div>'
@@ -5818,7 +5822,7 @@ async function saveT(id){
     gamesRegular:parseInt(fv('tgr'))||14,teamsPlayoff:parseInt(fv('tpp'))||4,
     gamesPlayoff:parseInt(fv('tgp'))||5,teamsFinal:parseInt(fv('tpf'))||2,
     gamesDivChamp:parseInt(fv('tgd'))||5,gamesFinal:parseInt(fv('tgf'))||7,phase:fv('tph')||'regular',
-    awardMinVb:parseInt(fv('tamvb'))||8,awardMinIp:parseFloat(fv('tamip'))||5,mvpIncludeBat:document.getElementById('tamvpbat')?document.getElementById('tamvpbat').checked:true,mvpIncludePit:document.getElementById('tamvppit')?document.getElementById('tamvppit').checked:true,
+    awardMinVb:parseInt(fv('tamvb'))||8,awardMinIp:parseFloat(fv('tamip'))||5,mvpIncludeBat:document.getElementById('tamvpbat')?document.getElementById('tamvpbat').checked:true,mvpIncludePit:document.getElementById('tamvppit')?document.getElementById('tamvppit').checked:true,mvpIncludeWar:document.getElementById('tamvpwar')?document.getElementById('tamvpwar').checked:false,rankIncludePts:document.getElementById('tarkpts')?document.getElementById('tarkpts').checked:true,rankIncludeWar:document.getElementById('tarkwar')?document.getElementById('tarkwar').checked:false,
     awardMinGg:parseInt(fv('tamgg'))||2,
     leadersMinVb:(fv('tlmvbreg')!==''&&fv('tlmvbreg')!==null&&fv('tlmvbreg')!==undefined)?parseInt(fv('tlmvbreg')):0,leadersMinIp:(fv('tlmipreg')!==''&&fv('tlmipreg')!==null&&fv('tlmipreg')!==undefined)?parseFloat(fv('tlmipreg')):0,
     leadersMinVbRegular:(fv('tlmvbreg')!==''&&fv('tlmvbreg')!==null&&fv('tlmvbreg')!==undefined)?parseInt(fv('tlmvbreg')):0,
@@ -21868,6 +21872,8 @@ function buildRankingListsRaw(){
       var a=pitByPitcher.get(e.pitcherId);if(!a){a=[];pitByPitcher.set(e.pitcherId,a);}a.push(e);
     });
   }
+  var _rkMode=rkModeFor(tourObj);
+  var _warRk=_rkMode.useW?warEngineSet(Array.from(gSet)):null;
   var activePoolRK=S.players.filter(function(p){return tidSet.has(p.teamId)&&!tmNoStats(p.teamId)&&p.active!=='false';});
   // Igual que en Destacados en Fecha: careerInstances incluye el registro inactivo del equipo
   // anterior tras una transferencia, para no perder esos numeros del consolidado.
@@ -21907,7 +21913,8 @@ function buildRankingListsRaw(){
       var _br=brOf(pe);
       var battingPts=h1*P.h1+h2*P.h2+h3*P.h3+hr*P.hr+bb*P.bb+rbi*P.rbi+r*P.r+pe.filter(function(e){return e.type==='SB';}).length*P.sb-outBat*P.outBat-kb*P.kBat-_br.pts;
       var avg=vb>0?(h/vb):0;
-      batList.push({p:p,tm:teamOf(p.teamId),teamNames:teamNamesRK,vb:vb,h:h,hr:hr,rbi:rbi,r:r,bb:bb,avg:avg,pts:battingPts,brN:_br.n,brPts:_br.pts});
+      var _wB=_warRk?_warRk.bat(idsU).war:0;
+      batList.push({p:p,tm:teamOf(p.teamId),teamNames:teamNamesRK,vb:vb,h:h,hr:hr,rbi:rbi,r:r,bb:bb,avg:avg,pts:(_rkMode.useP?battingPts:0)+(_rkMode.useW?_wB:0),ptsBase:battingPts,war:_wB,rkP:_rkMode.useP,rkW:_rkMode.useW,brN:_br.n,brPts:_br.pts});
     }
     var pp=[];idsU.forEach(function(id){var a=pitByPitcher.get(id);if(a)pp=pp.concat(a);});
     if(pp.length){
@@ -21922,12 +21929,24 @@ function buildRankingListsRaw(){
       var pitchingPts=pk*P.kPit+pOuts*P.outPit+pOuts*P.ipThird+pw*P.wPit+psv*P.svPit-er*P.erPit-pbb*P.bbPit-pl*P.lPit;
       var avgI=pp.length?Math.round(pp.map(function(e){return gameInnings(e.gameId);}).reduce(function(a,b){return a+b;},0)/pp.length):7;
       var era=ip>0?(er*avgI/ip):null;
-      pitList.push({p:p,tm:teamOf(p.teamId),teamNames:teamNamesRK,ip:ip,er:er,k:pk,bb:pbb,w:pw,l:pl,sv:psv,era:era,pts:pitchingPts});
+      var _wP=_warRk?_warRk.pit(idsU).war:0;
+      pitList.push({p:p,tm:teamOf(p.teamId),teamNames:teamNamesRK,ip:ip,er:er,k:pk,bb:pbb,w:pw,l:pl,sv:psv,era:era,pts:(_rkMode.useP?pitchingPts:0)+(_rkMode.useW?_wP:0),ptsBase:pitchingPts,war:_wP,rkP:_rkMode.useP,rkW:_rkMode.useW});
     }
   });
   batList.sort(function(a,b){return b.pts-a.pts;});
   pitList.sort(function(a,b){return b.pts-a.pts;});
   return {batList:batList,pitList:pitList};
+}
+// Rankings de jugadores: por puntos (como siempre), por WAR, o por puntos + WAR (segun el subtorneo).
+function rkModeFor(tourObj){
+  var useW=!!(tourObj&&tourObj.rankIncludeWar===true),useP=!(tourObj&&tourObj.rankIncludePts===false);
+  if(!useW&&!useP)useP=true;
+  return{useP:useP,useW:useW};
+}
+function rkModeLabel(m){return m.useP&&m.useW?'puntos + WAR':(m.useW?'WAR':'puntos acumulados');}
+function rkBreak(x){   // detalle bajo el total: cuanto es de puntos y cuanto de WAR
+  if(!x||!x.rkW)return'';
+  return'<div style="font-size:10px;color:var(--t3);line-height:1.3;text-align:right">'+(x.rkP?'pts '+warFmt(x.ptsBase)+' + ':'')+'WAR '+warFmt(x.war)+'</div>';
 }
 function rkRow(x,isPit,idx){
   var recLine=isPit?'<div style="font-size:11px;color:var(--t2)">'+x.w+'G-'+x.l+'P'+(x.sv>0?' &middot; '+x.sv+'SV':'')+' &middot; ERA '+(x.era!==null?x.era.toFixed(2):'&mdash;')+'</div>':'';
@@ -21936,7 +21955,7 @@ function rkRow(x,isPit,idx){
     +'<div style="display:flex;align-items:center;gap:8px"><div style="width:24px;text-align:center;font-weight:800;color:var(--t3)">'+(idx+1)+'</div>'
     +playerAvatarHtml(x.p.photoUrl,x.p.name,32,'circle',x.p.number)
     +'<div><div style="font-weight:600">#'+(x.p.number||'?')+' '+x.p.name+'</div><div style="font-size:11px;color:var(--t3)">'+((x.p.teamNames&&x.p.teamNames.length>1)?x.p.teamNames.join(', '):(x.tm?x.tm.name:'&mdash;'))+' &middot; '+(isPit?x.ip.toFixed(1)+' IP, '+x.k+'K, '+x.er+'ER':avgStr+' &middot; '+x.vb+'VB '+x.h+'H '+x.hr+'HR '+x.r+'R '+x.rbi+'RBI')+'</div>'+recLine+'</div></div>'
-    +'<div style="text-align:right"><div style="font-family:Barlow Condensed,sans-serif;font-size:20px;font-weight:800;color:var(--acc)">'+x.pts.toFixed(2)+'</div>'+brNote(x)+'</div></div>';
+    +'<div style="text-align:right"><div style="font-family:Barlow Condensed,sans-serif;font-size:20px;font-weight:800;color:var(--acc)">'+warFmt(x.pts)+'</div>'+rkBreak(x)+(x.rkP?brNote(x):'')+'</div></div>';
 }
 
 // Ranking de EQUIPOS: puntos consolidados de bateo + pitcheo de todos los jugadores del equipo (mismo sistema de
@@ -22032,7 +22051,7 @@ function pgRankings(tid){
   var top10Bat=lists.batList.slice(0,10),top10Pit=lists.pitList.slice(0,10);
   var teamListRK=buildTeamRankingList();
   var teamShownRK=_RK.allTeams?teamListRK:teamListRK.slice(0,10);
-  ct(yearBar()+sponsorPinnedBanner('pinRankings','&#127942; Rankings presentados gracias a')+'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div><div class="stl">&#127942; Rankings</div><div class="ssb">Top 10 por puntos acumulados, según los filtros seleccionados</div></div></div>'
+  ct(yearBar()+sponsorPinnedBanner('pinRankings','&#127942; Rankings presentados gracias a')+'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px"><div><div class="stl">&#127942; Rankings</div><div class="ssb">Top 10 por '+rkModeLabel(rkModeFor(S.tournaments.filter(function(t){return String(t.id)===String(_RK.tourId||(toursByYear()[0]||{}).id);})[0]))+', según los filtros seleccionados</div></div></div>'
     +'<div class="card" style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">'
     +'<label style="font-size:12px;color:var(--t2)">&#127942; Subtorneo:</label><select class="fs" style="width:200px" onchange="_RK.divFilter=\'\';pgRankings(this.value)">'+tOpts+'</select>'
     +(divisionsRK.length?'<label style="font-size:12px;color:var(--t2)">&#128202; Division:</label><select class="fs" style="width:130px" onchange="_RK.divFilter=this.value;pgRankings(_RK.tourId)"><option value="">Todas las Divs.</option>'+divisionsRK.map(function(d){return'<option value="'+d+'" '+(_RK.divFilter===d?'selected':'')+'>Div. '+d+'</option>';}).join('')+'</select>':'')
@@ -24863,7 +24882,7 @@ function doExportRankingPDF(){
     return '<tr><td style="text-align:center;font-weight:700">'+(i+1)+'</td><td><b>#'+(x.p.number||'?')+' '+x.p.name+'</b></td><td>'+((x.p.teamNames&&x.p.teamNames.length>1)?x.p.teamNames.join(', '):(x.tm?x.tm.name:'&mdash;'))+'</td>'
       +(isPit?('<td style="text-align:center">'+x.ip.toFixed(1)+'</td><td style="text-align:center">'+x.k+'</td><td style="text-align:center">'+x.er+'</td><td style="text-align:center">'+recCell+'</td><td style="text-align:center">'+(x.era!==null?x.era.toFixed(2):'&mdash;')+'</td>')
         :('<td style="text-align:center">'+x.vb+'</td><td style="text-align:center">'+x.h+'</td><td style="text-align:center">'+x.hr+'</td><td style="text-align:center">'+x.r+'</td><td style="text-align:center">'+x.rbi+'</td><td style="text-align:center">'+x.avg.toFixed(3)+'</td>'))
-      +'<td style="text-align:center;font-weight:800;color:#f5a623">'+x.pts.toFixed(2)+'</td></tr>';
+      +'<td style="text-align:center;font-weight:800;color:#f5a623">'+warFmt(x.pts)+(x.rkW?'<div style="font-size:9px;font-weight:400;color:#64748b">'+(x.rkP?'pts '+warFmt(x.ptsBase)+' + ':'')+'WAR '+warFmt(x.war)+'</div>':'')+'</td></tr>';
   }).join('');
   var headCols=isPit
     ?'<th>#</th><th>Jugador</th><th>Equipo</th><th style="text-align:center">IP</th><th style="text-align:center">K</th><th style="text-align:center">ER</th><th style="text-align:center">G-P-SV</th><th style="text-align:center">ERA</th><th style="text-align:center">PTS</th>'
@@ -25229,6 +25248,7 @@ function awardCandidates(tourId,divFilter){
     var gids=S.games.filter(function(g){return g.tournamentId===tourId&&(g.phase||'regular')===phase&&statCountsGame(g)&&(g.status==='final'||(g.status==='suspended'&&g.official==='true'));}).map(function(g){return g.id;});
     if(!gids.length) return [];
     var pool=awPool(gids);var evs=pool.evs,pevs=pool.pevs;
+    var _warE=warEngineSet(gids);   // WAR de ESTA fase (la Serie Final se calcula solo con sus juegos)
     var _allTourTeams=S.teams.filter(function(t){return t.tournamentId===tourId;});
     var _filtTeams=divFilter2?_allTourTeams.filter(function(t){return(t.division||'')===divFilter2;}):_allTourTeams;
     var tids=_filtTeams.map(function(t){return t.id;});
@@ -25315,6 +25335,7 @@ function awardCandidates(tourId,divFilter){
         avg:avg,obp:obp,slg:slg,ops:ops,
         ip:ip,pOuts:pOuts,ph:ph,er:er,pbb:pbb,pk:pk,w:w,l:l,sv:sv,era:era,whip:whip,
         battingPts:battingPts,brN:_br.n,brPts:_br.pts,pitchingPts:pitchingPts,
+        warBat:_warE.bat(ids).war,warPit:_warE.pit(ids).war,
         errs:errs,defPoints:defPoints,mainPos:mainPos,defGames:defGames,rookie:(p.rookie==='true'||p.rookie===true)};
     });
   }
@@ -25327,10 +25348,12 @@ function awardCandidates(tourId,divFilter){
   // (antes solo se excluia visualmente en ptsHtml, pero el orden seguia usando ambos siempre).
   var _mvpRBat=(tourObj&&tourObj.mvpIncludeBat===false)?false:true;
   var _mvpRPit=(tourObj&&tourObj.mvpIncludePit===false)?false:true;
+  var _mvpRWar=!!(tourObj&&tourObj.mvpIncludeWar===true);   // WAR se SUMA a lo que este marcado (puntos de bateo y/o pitcheo)
   function mvpScore(x){
     var s=0;
     if(_mvpRBat) s+=x.battingPts; // siempre se suman los puntos de bateo (aunque vb=0, seran 0 o negativos)
     if(_mvpRPit&&x.ip>0) s+=x.pitchingPts; // solo sumar pitcheo si realmente lanzo
+    if(_mvpRWar) s+=(x.warBat||0)+(x.ip>0?(x.warPit||0):0);
     return s;
   }
   // ── Cy Young: puntos de pitcheo, minimo IP configurado ──
@@ -25566,14 +25589,30 @@ function pgAwardCandidates(tourId,divFilter){
   var _t2=S.tournaments.filter(function(t){return t.id===tourId;})[0];
   var _rBat=(_t2&&_t2.mvpIncludeBat===false)?false:true;
   var _rPit=(_t2&&_t2.mvpIncludePit===false)?false:true;
+  var _rWar=!!(_t2&&_t2.mvpIncludeWar===true);
   function ptsHtml(x){
     var bat=_rBat?(x.battingPts!==undefined?x.battingPts:0):0;
     var pit=(_rPit&&x.ip>0)?(x.pitchingPts!==undefined?x.pitchingPts:0):0;
-    var total=bat+pit;
-    var detail=[];
-    if(_rBat&&x.vb>0)detail.push('<span style="font-size:10px;color:var(--t3)">Bat: '+bat.toFixed(2)+(x.brPts>0?' <span style="color:var(--red)">(&minus;'+x.brPts+' mal corrido)</span>':'')+'</span>');
-    if(_rPit&&x.ip>0)detail.push('<span style="font-size:10px;color:var(--t3)">Pit: '+pit.toFixed(2)+'</span>');
-    return '<span style="font-weight:800;color:var(--acc);font-size:13px">'+total.toFixed(2)+'</span><div style="font-size:9px;color:var(--t3)">pts</div>'+(detail.length?'<div style="font-size:9px;color:var(--t3)">'+detail.join(' ')+'</div>':'');
+    var wb=_rWar?(x.warBat||0):0,wp=(_rWar&&x.ip>0)?(x.warPit||0):0;
+    var ptsPart=bat+pit,warPart=wb+wp;
+    var total=ptsPart+warPart;
+    var ptsOn=_rBat||_rPit;
+    var lbl=(_rWar&&ptsOn)?'pts + WAR':(_rWar?'WAR':'pts');
+    var det=[];
+    // Detalle: cuanto viene de puntos y cuanto de WAR (por separado)
+    if(ptsOn){
+      var pd=[];
+      if(_rBat&&x.vb>0)pd.push('Bat '+bat.toFixed(2)+(x.brPts>0?' <span style="color:var(--red)">(&minus;'+x.brPts+' mal corrido)</span>':''));
+      if(_rPit&&x.ip>0)pd.push('Pit '+pit.toFixed(2));
+      det.push('<div style="font-size:10px;color:var(--t3)"><b>Pts '+ptsPart.toFixed(2)+'</b>'+(pd.length?' ('+pd.join(' &middot; ')+')':'')+'</div>');
+    }
+    if(_rWar){
+      var wd=[];
+      if(x.vb>0||wb!==0)wd.push('Bat '+warFmt(wb));
+      if(x.ip>0)wd.push('Pit '+warFmt(wp));
+      det.push('<div style="font-size:10px;color:var(--t3)"><b>WAR '+warFmt(warPart)+'</b>'+(wd.length>1?' ('+wd.join(' &middot; ')+')':'')+'</div>');
+    }
+    return '<span style="font-weight:800;color:var(--acc);font-size:13px">'+warFmt(total)+'</span><div style="font-size:9px;color:var(--t3)">'+lbl+'</div>'+det.join('');
   }
   var html='<div class="alert ai" style="font-size:11px;margin-bottom:12px">Análisis automático basado en el sistema de puntos configurado (Serie Regular). Bate de Oro, Bate de Plata y MVP requieren mín. '+minVB+' TA (turnos al bate, incluye bases por bolas); Cy Young requiere mín. '+minIP+' IP; Novato del Año no tiene mínimo. Guante de Oro requiere mín. '+minGG+' juego(s) en la posición (la más jugada en Serie Regular) y se ordena por puntos netos de "Puntos por Jugada" (otorgados menos descontados por Error). Estos son candidatos sugeridos — el premio oficial se asigna manualmente arriba con &quot;+ Registrar Premio&quot;.</div>';
   html+='<div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
