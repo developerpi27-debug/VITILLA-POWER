@@ -9749,8 +9749,9 @@ function wgNatPull(e){
     if(now-(e.last||0)>=q.ms){
       e.last=now;
       // el recuadro del widget y el chequeo de "hay algo encima" fuerzan calculo de layout: se hacen ~10 veces/s, no en cada cuadro
-      if(!e.gT||now-e.gT>=100){
+      if(!e.gT||now-e.gT>=100||(window._capBump||0)>e.gT){
         e.gT=now;e.gR=null;
+        try{bcCleanSync();}catch(z){}   // asegura que el marco/botones de los graficos que no tocas esten ocultos ANTES de copiar la pantalla
         var el=document.querySelector('.lsi.lse[data-id="'+e.key+'"] .lsi-fr');
         if(el){
           var r=el.getBoundingClientRect();
@@ -9758,7 +9759,8 @@ function wgNatPull(e){
             e.gR={l:r.left,t:r.top,w:r.width,h:r.height};   // con algo encima no se captura
         }
       }
-      if(e.gR){var dpr=window.devicePixelRatio||1;AndroidWidget.grab(e.key,e.gR.l*dpr,e.gR.t*dpr,e.gR.w*dpr,e.gR.h*dpr,q.w);}
+      // justo despues de que un grafico pierde su marco se espera ~150 ms a que la pantalla ya lo muestre sin el (PixelCopy copia lo ultimo dibujado)
+      if(e.gR&&now-(window._capBump2||0)>=150){var dpr=window.devicePixelRatio||1;AndroidWidget.grab(e.key,e.gR.l*dpr,e.gR.t*dpr,e.gR.w*dpr,e.gR.h*dpr,q.w);}
     }
     if(e.dec&&now-(e.decT||0)>2000)e.dec=0;   // seguro: una decodificacion colgada no frena los cuadros siguientes
     if(e.dec)return;   // aun decodificando el cuadro anterior: no se pide otro (evita acumular cadenas grandes)
@@ -11554,7 +11556,9 @@ function bcAdapt(lim,fps,cs){
 // ── Interfaz limpia en el video: si hay widgets capturados de la pestana (PC), nada de la interfaz debe quedar sobre ellos ──
 function bcCleanSync(){
   var st=document.getElementById('bc-stage');if(!st)return;
-  var on=!!(_BC.layout&&_BC.layout.some(function(x){return x.page==='wg';})&&wgPcSupported());
+  // Antes solo con la captura de pestana de PC (wgPcSupported es falso en Android), asi que en la app los marcos amarillos y botones de los demas graficos
+  // se copiaban dentro del widget y los veia el espectador. La captura nativa de Android (PixelCopy) tambien recoge todo lo que se ve encima.
+  var on=!!(_BC.layout&&_BC.layout.some(function(x){return x.page==='wg';})&&(wgPcSupported()||wgNat()));
   st.classList.toggle('bcs-clean',on);if(!on)st.classList.remove('bcl-idle');
 }
 var _idleT=0;
@@ -12988,7 +12992,7 @@ function lsBindEdit(el,it0){
   lkUi();
   // "caliente" = el grafico que estas señalando o tocando (muestra su marco y botones; si hay widgets en el video, esos pixeles se congelan mientras tanto)
   var hotT=0;
-  function hotSet(on,ms){clearTimeout(hotT);if(on){el.classList.add('hot');hotT=setTimeout(function(){el.classList.remove('hot');},ms||6000);}else hotT=setTimeout(function(){el.classList.remove('hot');},300);}   // siempre vence solo (nunca queda 'caliente' para siempre)
+  function hotSet(on,ms){window._capBump=Date.now();clearTimeout(hotT);if(on){el.classList.add('hot');hotT=setTimeout(function(){el.classList.remove('hot');window._capBump2=Date.now();},ms||6000);}else hotT=setTimeout(function(){el.classList.remove('hot');window._capBump2=Date.now();},300);}   // siempre vence solo (nunca queda 'caliente' para siempre)
   el.addEventListener('pointerenter',function(){hotSet(true);});
   el.addEventListener('pointerleave',function(){hotSet(false);});
   el.addEventListener('pointerdown',function(){hotSet(true,4000);},true);
@@ -15081,6 +15085,8 @@ function evTagList(e){   // etiquetas extra del evento: robo atrapado, mal corri
   if(e.type==='OJ'&&sd.cs)x.push({t:'robo atrapado',c:'var(--acc)'});
   if(e.type==='OJ'&&sd.br!=null)x.push({t:'mal corrido de bases'+((Number(sd.br)||0)>0?' (&minus;'+(Number(sd.br)||0)+' pts)':''),c:'var(--red)'});
   if(e.type==='BB'&&sd.ibb)x.push({t:'intencional',c:'var(--acc)'});
+  if(e.type==='H2'&&sd.gr!=null)x.push({t:sd.gr?'doble por regla':'doble normal',c:'var(--acc)'});
+  if(e.type==='HR'&&sd.hr)x.push({t:sd.hr==='in'?'dentro del campo':'fuera del campo',c:'var(--acc)'});
   return x;
 }
 function evTagTxt(e){return evTagList(e).map(function(o){return' | '+o.t.replace(/&minus;/g,'-');}).join('');}
@@ -15325,6 +15331,7 @@ async function rPlay(type,opts){
   var rbi=0, runs=0;
   var pdDetail=null;   // detalle del out (fly/rolling/linea/DP) si el subtorneo lo tiene activo
   var bbIbb=false;     // base por bolas intencional (IBB)
+  var hitKind=null;    // doble: 'gr' = por regla / 'nr' = normal.  HR: 'in' = dentro del campo / 'out' = fuera del campo
   var bName=bi&&playerOf(bi.playerId)?'#'+( playerOf(bi.playerId).number||'?')+' '+playerOf(bi.playerId).name:'Bateador';
   // FIX 5: Block concurrent calls BEFORE prompts to prevent double-registration
   if(_rPlayBusy||_pollBusy){toast('Procesando jugada anterior...','info');return;}
@@ -15366,6 +15373,9 @@ async function rPlay(type,opts){
     return(bases.first&&bases.second)?1:0;
   }
   if(type==='HR'){
+    var hrk=await ynAsync('Jonrón','<b>'+bName+'</b><br>¿Fue fuera o dentro del campo?','Dentro del campo','Fuera del campo','no');
+    if(hrk===null){_rPlayBusy=false;return;}
+    hitKind=hrk?'in':'out';
     var rb=await numPromptAsync('JONRON! - '+bName
       +'\nCorredores en base: '+enBase
       +'\n\nCuantas remolcadas (RBI)? (minimo 1, incluye al bateador)',String(enBase+1));
@@ -15374,8 +15384,21 @@ async function rPlay(type,opts){
     runs=rbi;
   } else if(type==='H1'||type==='H2'||type==='H3'){
     var tipH={H1:'SENCILLO',H2:'DOBLE',H3:'TRIPLE'}[type];
+    if(type==='H2'){
+      var grk=await ynAsync('Doble','<b>'+bName+'</b><br>¿Fue doble normal o doble por regla?','Por regla','Normal','no');
+      if(grk===null){_rPlayBusy=false;return;}
+      hitKind=grk?'gr':'nr';
+    }
     var minF=minForcedRuns(type);
     var hardMin=(type==='H2')?hardForcedRunsH2():minF;
+    if(type==='H2'&&hitKind==='gr'){
+      // DOBLE POR REGLA: todos los corredores avanzan exactamente 2 bases, sin preguntar.
+      // Juego de 3 bases: los de 3ra y 2da anotan y el de 1ra queda en 3ra. Juego de 2 bases: los de 1ra y 2da anotan.
+      // (El bateador queda en 2da; quien anota y donde queda cada corredor lo resuelve la logica normal del doble con este numero de carreras.)
+      var grRuns=(nbForce>=3)?((bases.third?1:0)+(bases.second?1:0)):((bases.first?1:0)+(bases.second?1:0));
+      rbi=grRuns; runs=grRuns;
+      toast('Doble por regla: los corredores avanzan 2 bases'+(grRuns>0?' ('+grRuns+' carrera'+(grRuns>1?'s':'')+')':''),'info');
+    } else {
     var rb2=await numPromptAsync(tipH+' - '+bName
       +'\nCorredores en base: '+enBase
       +(hardMin>0?'\n(Forzado: minimo '+hardMin+' carrera(s) anota(n) con las bases ocupadas)':'')
@@ -15384,6 +15407,7 @@ async function rPlay(type,opts){
     rbi=Math.max(hardMin,parseInt(rb2)||0); runs=rbi;
     if(rbi<hardMin){
       toast('Con las bases ocupadas, esta jugada fuerza minimo '+hardMin+' carrera(s). Se ajusto automaticamente.','info');
+    }
     }
     // FIX: en juegos de 3 bases, si el corredor de 1ra NO anota en esta jugada y 2da esta
     // vacia, su ubicacion final (2da o 3ra) es ambigua -- preguntar al anotador.
@@ -16373,7 +16397,7 @@ async function rPlay(type,opts){
       scorerIds:scorerIds,outs:outsBeforePlay,batterIdxBefore:battingIdxBefore,
       errorSubtype:_errSubtype||undefined,throwCorrId:_throwCorrId||undefined,
       noOut:(type==='FC'&&fcNoOut)||undefined,
-      subData:(pdDetail||bbIbb)?Object.assign({},pdDetail?{pd:pdDetail}:{},bbIbb?{ibb:1}:{}):undefined,
+      subData:(pdDetail||bbIbb||hitKind)?Object.assign({},pdDetail?{pd:pdDetail}:{},bbIbb?{ibb:1}:{},(hitKind==='gr'||hitKind==='nr')?{gr:hitKind==='gr'?1:0}:{},(hitKind==='in'||hitKind==='out')?{hr:hitKind}:{}):undefined,
       priorBases:{first:bases?bases.first:null,second:bases?bases.second:null,third:bases?bases.third:null},
       timestamp:new Date().toISOString()};
     // ── Todo lo de abajo (carreras limpias/sucias, estadisticas del pitcher, "quien embaso a
