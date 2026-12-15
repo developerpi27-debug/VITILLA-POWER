@@ -4207,6 +4207,7 @@ var ALL_MOD=[
   {id:'sponsors',lbl:'Patrocinadores y Afiliados',ico:'🤝',sec:'Admin'},
   {id:'license',lbl:'Licencia',ico:'🔑',sec:'Admin'},
   {id:'settings',lbl:'Configuracion',ico:'⚙',sec:'Admin'},
+  {id:'migrate',lbl:'Migrar datos',ico:'📤',sec:'Admin'},
   {id:'gsimport',lbl:'Importar desde GSheets',ico:'📥',sec:'Admin'},
 ];
 var BASE_PUB=['standings','schedule','teams','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','channels','streams','videos'];
@@ -4860,7 +4861,7 @@ function toggleSidebar(){
 function restoreSidebar(){
   try{if(localStorage.getItem('vsp_sb')==='1'){_sbCollapsed=false;toggleSidebar();}}catch(e){}
 }
-function initPGS(){PGS={dashboard:pgDash,tournaments:pgTour,teams:pgTeams,amistoso:pgAmistoso,diviertete:pgDiv,schedule:pgSched,gamecontrol:pgGC,standings:pgStand,stats:pgStats,streaks:pgStreaks,statslife:pgStatsLife,leaders:pgLead,leaderslife:pgLeadLife,tovsto:pgToVsTo,rankings:pgRankings,fantasy:pgFantasy,awards:pgAwards,users:pgUsers,profiles:pgProfiles,license:pgLic,settings:pgSet,myprofile:pgMyProfile,channels:pgChannels,streams:pgStreams,gsimport:pgGSImport,sponsors:pgSponsors,notifications:pgNotif,videos:pgVideos};}
+function initPGS(){PGS={dashboard:pgDash,tournaments:pgTour,teams:pgTeams,amistoso:pgAmistoso,diviertete:pgDiv,schedule:pgSched,gamecontrol:pgGC,standings:pgStand,stats:pgStats,streaks:pgStreaks,statslife:pgStatsLife,leaders:pgLead,leaderslife:pgLeadLife,tovsto:pgToVsTo,rankings:pgRankings,fantasy:pgFantasy,awards:pgAwards,users:pgUsers,profiles:pgProfiles,license:pgLic,settings:pgSet,myprofile:pgMyProfile,channels:pgChannels,streams:pgStreams,gsimport:pgGSImport,sponsors:pgSponsors,notifications:pgNotif,videos:pgVideos,migrate:pgMigrate};}
 // ── Zoom de tablas ──────────────────────────────────────────────────────
 // Permite al usuario alejar (o acercar) el contenido de TODAS las tablas
 // (.tw table) de la app, para poder ver todas las columnas sin depender
@@ -29575,12 +29576,19 @@ async function save(pid,d){
   if(ipToThirds(d.IP||0)&&!N(d.INN))throw Error('Indica INN: a cuántos innings eran los partidos');
   var old=rowOf(pid);var r=await api('saveHistStat',{item:{id:old&&old.id,player_id:pid,team_id:$('hxT').value,tournament_id:$('hxS').value,year:N($('hxY').value),data:d}});
   if(!r||!r.ok)throw Error(r&&r.error||'No se pudo guardar');await load();}
-async function template(){await lib();
-  var rows=[HEAD].concat(roster().map(function(p){var d=(rowOf(p.id)||{}).data||{};return[p.id,p.number,p.name,p.position,p.bats,p.throws].concat(BAT.concat(PIT).map(function(c){return d[c]||'';}));}));
-  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Jugadores');
-  var C=window.Capacitor&&Capacitor.Plugins;
-  if(C&&C.Filesystem&&C.Share){var w=await C.Filesystem.writeFile({path:'plantilla_vbs.xlsx',data:XLSX.write(wb,{type:'base64'}),directory:'CACHE'});await C.Share.share({url:w.uri});}
-  else XLSX.writeFile(wb,'plantilla_vbs.xlsx');}
+async function template(){
+  if(!$('hxT').value)throw Error('Elige primero un equipo');
+  var cols=BAT.concat(PIT),rows=[HEAD].concat(roster().map(function(p){var d=(rowOf(p.id)||{}).data||{};return[p.id,p.number,p.name,p.position,p.bats,p.throws].concat(cols.map(function(c){return d[c]||'';}));}));
+  for(var i=0;i<10;i++)rows.push(HEAD.map(function(){return'';}));   // filas libres para jugadores nuevos
+  if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){
+    // El WebView de Android no descarga archivos: el Worker lo entrega y lo baja el navegador
+    var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',');}).join('\r\n');
+    var url=CFG.workerUrl.replace(/\/+$/,'')+'/plantilla?d='+encodeURIComponent(csv);
+    await Capacitor.Plugins.Browser.open({url:url});return;}
+  await lib();var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Jugadores');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['No cambies los encabezados ni jugadorId. Jugador nuevo: deja jugadorId vacío.'],['Escribe totales (un juego o la temporada completa).'],['JJ juegos bateando, VB turnos oficiales, H1 H2 H3 HR, CI impulsadas, CA anotadas, BB, HBP, SAC, K ponches, SB robadas'],['PJ juegos lanzados, INN innings reglamentarios por juego, IP innings lanzados (12.2 = 12 y 2/3), HP hits permitidos, C carreras, CL limpias, BBP, KP, HRP, W, L, S']]),'Instrucciones');
+  XLSX.writeFile(wb,'plantilla_vbs.xlsx');}
 async function upload(file,stats){await lib();
   var wb=/\.xlsx?$/i.test(file.name)?XLSX.read(await file.arrayBuffer()):XLSX.read(await file.text(),{type:'string',raw:true});
   var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false}),ok=0,bad=[];
@@ -29591,18 +29599,18 @@ async function upload(file,stats){await lib();
       if(stats&&has){await save(p.id,x);ok++;}
     }catch(err){bad.push('Fila '+(i+2)+' ('+nm+'): '+err.message);}}
   players();alert(ok+' registros guardados.'+(bad.length?'\n'+bad.join('\n'):''));}
-function open_(){load().then(function(){
-  var m=document.createElement('div');m.id='hxM';m.style.cssText='position:fixed;inset:0;z-index:99999;overflow:auto;background:#0f172a;color:#f8fafc;padding:calc(16px + env(safe-area-inset-top)) 16px 40px';
-  m.innerHTML='<div style="max-width:520px;margin:auto;display:grid;gap:8px"><button id="hxX">Cerrar</button><h3>Migrar jugadores y estadísticas</h3><p>Escribe los totales del jugador, de un juego o de la temporada completa.</p><label>Torneo<select id="hxS" style="width:100%">'+opt(S.tournaments)+'</select></label><label>Equipo<select id="hxT" style="width:100%"></select></label><label>Año<input id="hxY" type="number" style="width:100%"></label><button id="hxD">Descargar plantilla (Excel)</button><label>Cargar archivo (xlsx, csv, txt)<input id="hxU" type="file" accept=".xlsx,.xls,.csv,.txt"></label><label><input id="hxC" type="checkbox" checked> Incluir estadísticas del archivo</label><hr><label>Carga manual: jugador<select id="hxP" style="width:100%"></select></label><div id="hxF" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><button id="hxG">Guardar estadísticas</button><button id="hxB">Borrar estas estadísticas</button></div>';
-  document.body.appendChild(m);
+window.pgMigrate=function(){
+  if($('hxM'))return;   // un refresco automático no borra lo que se está escribiendo
+  if(!S.user||S.user.role!=='admin'){ct('<div class="card"><div class="empty">Solo el administrador.</div></div>');return;}
+  ct('<div id="hxM"></div>');load().catch(function(){}).then(function(){
+  var m=$('hxM');if(!m)return;
+  m.innerHTML='<div style="max-width:520px;margin:auto;display:grid;gap:8px"><h3>Migrar jugadores y estadísticas</h3><p>Escribe los totales del jugador, de un juego o de la temporada completa.</p><label>Torneo<select id="hxS" style="width:100%">'+opt(S.tournaments)+'</select></label><label>Equipo<select id="hxT" style="width:100%"></select></label><label>Año<input id="hxY" type="number" style="width:100%"></label><button id="hxD">Descargar plantilla (Excel)</button><label>Cargar archivo (xlsx, csv, txt)<input id="hxU" type="file" accept=".xlsx,.xls,.csv,.txt"></label><label><input id="hxC" type="checkbox" checked> Incluir estadísticas del archivo</label><hr><label>Carga manual: jugador<select id="hxP" style="width:100%"></select></label><div id="hxF" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><button id="hxG">Guardar estadísticas</button><button id="hxB">Borrar estas estadísticas</button></div>';
   function run(fn){return function(){Promise.resolve().then(fn).catch(function(e){alert(e.message||'Error');});};}
-  $('hxX').onclick=function(){m.remove();};$('hxS').onchange=teams;$('hxT').onchange=players;$('hxY').onchange=$('hxP').onchange=form;
+  $('hxS').onchange=teams;$('hxT').onchange=players;$('hxY').onchange=$('hxP').onchange=form;
   $('hxD').onclick=run(template);$('hxU').onchange=run(async function(){var f=$('hxU').files[0];$('hxU').value='';if(f)await upload(f,$('hxC').checked);});
   $('hxG').onclick=run(async function(){var d={};BAT.concat(PIT).forEach(function(c){d[c]=$('hx_'+c).value.trim();});await save($('hxP').value,d);alert('Guardado');});
   $('hxB').onclick=run(async function(){var r=rowOf($('hxP').value);if(!r)return;var x=await api('deleteHistStat',{id:r.id});if(!x.ok)throw Error(x.error);await load();form();});
   teams();});}
-var btn=document.createElement('button');btn.textContent='Migrar datos';btn.style.cssText='position:fixed;left:8px;bottom:calc(80px + env(safe-area-inset-bottom));z-index:9000;display:none';btn.onclick=open_;document.body.appendChild(btn);
-setInterval(function(){var u=window.S&&(S.user||S.currentUser)||window.CU;btn.style.display=u&&u.role==='admin'?'block':'none';},1500);
 })();
 </script>
 </body>
