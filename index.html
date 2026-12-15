@@ -4212,7 +4212,7 @@ var ALL_MOD=[
 ];
 var BASE_PUB=['standings','schedule','teams','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','channels','streams','videos'];
 var BASE_SCR=['dashboard','schedule','gamecontrol','standings','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','streams','fantasy'];
-var TITLES={dashboard:'Dashboard',tournaments:'Torneos',teams:'Equipos & Rosters',amistoso:'Amistoso',diviertete:'Diviértete',schedule:'Calendario',gamecontrol:'Control de Juego',transmissionpanel:'Panel Transmisión',addtolineup:'Agregar Jugador al Lineup',gameid:'ID del juego (Calendario)',hideads:'Ocultar anuncios',standings:'Posiciones',stats:'Estadisticas',streaks:'En Racha',statslife:'Stats de Por Vida',leaders:'Lideres',leaderslife:'Lideres de Por Vida',tovsto:'To vs To',rankings:'Rankings',fantasy:'Liga de Fantasía',awards:'Premiaciones',users:'Usuarios',profiles:'Perfiles de Acceso',license:'Licencia',settings:'Configuracion',myprofile:'Mi Perfil',channels:'Canales en Vivo',streams:'Transmisiones',livestream:'Transmitir en vivo',livestreamsave:'Guardar transmisiones',livestreamscore:'Anotar desde la transmisión',gsimport:'Importar desde Google Sheets',sponsors:'Patrocinadores y Afiliados'};
+var TITLES={dashboard:'Dashboard',tournaments:'Torneos',teams:'Equipos & Rosters',amistoso:'Amistoso',diviertete:'Diviértete',schedule:'Calendario',gamecontrol:'Control de Juego',transmissionpanel:'Panel Transmisión',addtolineup:'Agregar Jugador al Lineup',gameid:'ID del juego (Calendario)',hideads:'Ocultar anuncios',standings:'Posiciones',stats:'Estadisticas',streaks:'En Racha',statslife:'Stats de Por Vida',leaders:'Lideres',leaderslife:'Lideres de Por Vida',tovsto:'To vs To',rankings:'Rankings',fantasy:'Liga de Fantasía',awards:'Premiaciones',users:'Usuarios',profiles:'Perfiles de Acceso',license:'Licencia',settings:'Configuracion',myprofile:'Mi Perfil',migrate:'Migrar datos',channels:'Canales en Vivo',streams:'Transmisiones',livestream:'Transmitir en vivo',livestreamsave:'Guardar transmisiones',livestreamscore:'Anotar desde la transmisión',gsimport:'Importar desde Google Sheets',sponsors:'Patrocinadores y Afiliados'};
 TITLES.videos='Videos';
 TITLES.notifications='Notificaciones';
 var curP='';var PGS={};
@@ -29584,7 +29584,13 @@ async function template(){
     // El WebView de Android no descarga archivos: el Worker lo entrega y lo baja el navegador
     var csv=rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',');}).join('\r\n');
     var url=CFG.workerUrl.replace(/\/+$/,'')+'/plantilla?d='+encodeURIComponent(csv);
-    await Capacitor.Plugins.Browser.open({url:url});return;}
+    var br=Capacitor.Plugins&&Capacitor.Plugins.Browser;
+    if(br)await br.open({url:url});else window.open(url,'_system');
+    var box=$('hxL')||document.createElement('div');box.id='hxL';   // respaldo si el telefono no abre el navegador
+    box.innerHTML='Si no se descargó, copia este enlace y ábrelo en Chrome:<input readonly style="width:100%"><button>Copiar enlace</button>';
+    $('hxD').after(box);var inp=box.querySelector('input');inp.value=url;
+    box.querySelector('button').onclick=function(){inp.select();document.execCommand('copy');toast('Enlace copiado','success');};
+    return;}
   await lib();var wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Jugadores');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['No cambies los encabezados ni jugadorId. Jugador nuevo: deja jugadorId vacío.'],['Escribe totales (un juego o la temporada completa).'],['JJ juegos bateando, VB turnos oficiales, H1 H2 H3 HR, CI impulsadas, CA anotadas, BB, HBP, SAC, K ponches, SB robadas'],['PJ juegos lanzados, INN innings reglamentarios por juego, IP innings lanzados (12.2 = 12 y 2/3), HP hits permitidos, C carreras, CL limpias, BBP, KP, HRP, W, L, S']]),'Instrucciones');
