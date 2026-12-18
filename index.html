@@ -29530,11 +29530,11 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 (function(){
-var H=[],busy=0,ready=0;
+var H=[],busy=0,ready=0,got=0;
 var BAT=['JJ','VB','H1','H2','H3','HR','CI','CA','BB','HBP','SAC','K','SB'],PIT=['PJ','INN','IP','HP','C','CL','BBP','KP','HRP','W','L','S'];
 var HEAD=['jugadorId','numero','nombre','posicion','batea','lanza'].concat(BAT,PIT);
 function N(v){return Math.max(0,parseInt(v,10)||0);}
-function load(){return api('getHistStats',{}).then(function(r){if(r&&r.ok){H=r.items||[];ready=1;}});}
+function load(){return api('getHistStats',{}).then(function(r){if(r&&r.ok){H=r.items||[];ready=1;got=1;}});}
 function virt(){var g=[],e=[],p=[],l=[];H.forEach(function(r){
   var d=r.data||{},id=r.player_id,hits=N(d.H1)+N(d.H2)+N(d.H3)+N(d.HR);
   if(!S.players.some(function(x){return x.id===id;}))return;
@@ -29552,10 +29552,12 @@ function virt(){var g=[],e=[],p=[],l=[];H.forEach(function(r){
   function sp(v,i){return Math.floor(v/np)+(i<v%np?1:0);}
   for(var k=0;k<np;k++)p.push({id:'hp'+r.id+k,gameId:gid[k],teamId:r.team_id,pitcherId:id,ip:thirdsToIP(sp(th,k)),h:sp(N(d.HP),k),r:sp(N(d.C),k),er:sp(N(d.CL),k),bb:sp(N(d.BBP),k),k:sp(N(d.KP),k),hr:sp(N(d.HRP),k),decision:k<N(d.W)?'W':k<N(d.W)+N(d.L)?'L':k<dec?'S':''});
 });return{g:g,e:e,p:p,l:l};}
-['pgStats','pgStatsLife','pgLead','pgLeadLife','pgRankings','openPlayerStatsM','openLeaderFullListM','openRankingListM'].forEach(function(name){
+['pgStats','pgStatsLife','pgLead','pgLeadLife','pgRankings','openPlayerStatsM','openLeaderFullListM','openRankingListM','doExportTeamStatsPDF','exportPlayerPDF','doExportPlayerPDF','doExportRankingPDF','exportDraftPDF'].forEach(function(name){
   var f=window[name];if(typeof f!=='function')return;
   window[name]=function(){var self=this,a=arguments;
     if(busy)return f.apply(self,a);
+    // Un PDF no se puede "repintar": espera las historicas y se genera una sola vez
+    if(/PDF$/.test(name)&&!got){var go=function(){got=1;ready=1;window[name].apply(self,a);};load().then(go,go);return;}
     if(!ready){ready=1;load().then(function(){window[name].apply(self,[]);});}
     var o=[S.games,S.events,S.pitching,S.lineups],v=virt();busy=1;
     S.games=o[0].concat(v.g);S.events=o[1].concat(v.e);S.pitching=o[2].concat(v.p);S.lineups=o[3].concat(v.l);
