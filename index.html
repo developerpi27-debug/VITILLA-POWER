@@ -29611,6 +29611,7 @@ async function upload(file,stats){await lib();
 /* ---- Campeonatos ---- */
 var CAMP={};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function tourLbl(t){var p=S.parentTournaments.filter(function(x){return x.id===t.parentTournamentId;})[0],pn=p&&p.name||'';return pn&&pn!==t.name?pn+' · '+t.name:t.name;}
 function champions(){var out=[];
   visibleTournaments().forEach(function(t){
     var map={};S.games.forEach(function(g){if(g.tournamentId!==t.id||g.phase!=='final'||(g.status!=='final'&&g.status!=='suspended'))return;
@@ -29620,7 +29621,7 @@ function champions(){var out=[];
     var need=Math.ceil((parseInt(t.gamesFinal)||7)/2);
     Object.keys(map).forEach(function(k){var s=map[k],w=s.wa>=need?s.a:s.wb>=need?s.b:null;if(!w)return;
       var win=w===s.a?s.wa:s.wb,lose=w===s.a?s.wb:s.wa,rival=w===s.a?s.b:s.a;
-      out.push({sport:tourSportType(t)||'vitilla',year:t.year,tour:t.name,team:teamOf(w),rival:teamOf(rival),score:win+'-'+lose});});});
+      out.push({sport:tourSportType(t)||'vitilla',year:t.year,tour:tourLbl(t),team:teamOf(w),rival:teamOf(rival),score:win+'-'+lose});});});
   return out;}
 var SPORTS=[['vitilla','Vitilla'],['baseball','Baseball'],['softball','Softball']];
 window.campDetail=function(sp,key){var list=(CAMP[sp]||{})[key]||[];if(!list.length)return;
@@ -29628,10 +29629,13 @@ window.campDetail=function(sp,key){var list=(CAMP[sp]||{})[key]||[];if(!list.len
    +list.slice().sort(function(a,b){return(parseInt(b.year)||0)-(parseInt(a.year)||0);}).map(function(c){return'<div class="card" style="margin-bottom:8px;padding:10px"><b>'+esc(c.year)+' · '+esc(c.tour)+'</b><div style="font-size:12px;color:var(--t3)">Serie Final vs '+(c.rival?esc(c.rival.name):'—')+' ('+c.score+')</div></div>';}).join('')+'</div>');};
 window.pgCampeonatos=function(){return rcRun(function(){
   var all=champions(),yr=String(new Date().getFullYear());CAMP={};
-  var h='<div class="stl" style="margin-bottom:12px">🏆 Campeonatos</div><div class="card" style="margin-bottom:14px"><div class="chd"><div class="ctl">Campeones '+yr+'</div></div>';
-  SPORTS.forEach(function(s){var cs=all.filter(function(c){return c.sport===s[0]&&String(c.year)===yr;});
-    h+='<div style="margin:8px 0"><b>'+s[1]+'</b>'+(cs.length?cs.map(function(c){return'<div style="display:flex;align-items:center;gap:8px;padding:6px 0">'+teamLogoHtml(c.team,30,8)+'<div><b>'+esc(c.team&&c.team.name)+'</b><div style="font-size:12px;color:var(--t3)">vs '+(c.rival?esc(c.rival.name):'—')+' · '+esc(c.tour)+' ('+c.score+')</div></div></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Sin campeón este año</div>')+'</div>';});
-  h+='</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">';
+  var h='<div class="stl" style="margin-bottom:12px">🏆 Campeonatos</div>';
+  [yr,String(parseInt(yr)-1)].forEach(function(y){   // al cambiar el año, los campeones pasan solos a "año anterior"
+  h+='<div class="card" style="margin-bottom:14px"><div class="chd"><div class="ctl">Campeones '+y+'</div></div>';
+  SPORTS.forEach(function(s){var cs=all.filter(function(c){return c.sport===s[0]&&String(c.year)===y;});
+    h+='<div style="margin:8px 0"><b>'+s[1]+'</b>'+(cs.length?cs.map(function(c){return'<div style="display:flex;align-items:center;gap:8px;padding:6px 0">'+teamLogoHtml(c.team,30,8)+'<div><b>'+esc(c.team&&c.team.name)+'</b><div style="font-size:12px;color:var(--t3)">vs '+(c.rival?esc(c.rival.name):'—')+' · '+esc(c.tour)+' ('+c.score+')</div></div></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Sin campeón'+(y===yr?' este año':' ese año')+'</div>')+'</div>';});
+  h+='</div>';});
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">';
   SPORTS.forEach(function(s){var g=CAMP[s[0]]={};all.filter(function(c){return c.sport===s[0]&&c.team;}).forEach(function(c){var k=(c.team.name||'').trim().toLowerCase();(g[k]=g[k]||[]).push(c);});
     var rows=Object.keys(g).sort(function(a,b){return g[b].length-g[a].length||a.localeCompare(b);});
     h+='<div class="card"><div class="chd"><div class="ctl">'+s[1]+'</div></div>'+(rows.length?rows.map(function(k){var l=g[k],lg=l.slice().sort(function(a,b){return(parseInt(b.year)||0)-(parseInt(a.year)||0);})[0].team;
