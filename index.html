@@ -4194,6 +4194,7 @@ var ALL_MOD=[
   {id:'streams',lbl:'Transmisiones',ico:'📡',sec:'General'},
   {id:'videos',lbl:'Videos',ico:'🎬',sec:'General'},
   {id:'standings',lbl:'Posiciones',ico:'📋',sec:'Estadisticas'},
+  {id:'campeonatos',lbl:'Campeonatos',ico:'🏆',sec:'Estadisticas'},
   {id:'stats',lbl:'Estadisticas',ico:'📈',sec:'Estadisticas'},
   {id:'streaks',lbl:'En Racha',ico:'🔥',sec:'Estadisticas'},
   {id:'statslife',lbl:'Stats de Por Vida',ico:'♾️',sec:'Estadisticas'},
@@ -4210,9 +4211,9 @@ var ALL_MOD=[
   {id:'migrate',lbl:'Migrar datos',ico:'📤',sec:'Admin'},
   {id:'gsimport',lbl:'Importar desde GSheets',ico:'📥',sec:'Admin'},
 ];
-var BASE_PUB=['standings','schedule','teams','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','channels','streams','videos'];
+var BASE_PUB=['standings','campeonatos','schedule','teams','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','channels','streams','videos'];
 var BASE_SCR=['dashboard','schedule','gamecontrol','standings','stats','streaks','statslife','leaders','leaderslife','tovsto','rankings','awards','streams','fantasy'];
-var TITLES={dashboard:'Dashboard',tournaments:'Torneos',teams:'Equipos & Rosters',amistoso:'Amistoso',diviertete:'Diviértete',schedule:'Calendario',gamecontrol:'Control de Juego',transmissionpanel:'Panel Transmisión',addtolineup:'Agregar Jugador al Lineup',gameid:'ID del juego (Calendario)',hideads:'Ocultar anuncios',standings:'Posiciones',stats:'Estadisticas',streaks:'En Racha',statslife:'Stats de Por Vida',leaders:'Lideres',leaderslife:'Lideres de Por Vida',tovsto:'To vs To',rankings:'Rankings',fantasy:'Liga de Fantasía',awards:'Premiaciones',users:'Usuarios',profiles:'Perfiles de Acceso',license:'Licencia',settings:'Configuracion',myprofile:'Mi Perfil',migrate:'Migrar datos',channels:'Canales en Vivo',streams:'Transmisiones',livestream:'Transmitir en vivo',livestreamsave:'Guardar transmisiones',livestreamscore:'Anotar desde la transmisión',gsimport:'Importar desde Google Sheets',sponsors:'Patrocinadores y Afiliados'};
+var TITLES={dashboard:'Dashboard',tournaments:'Torneos',teams:'Equipos & Rosters',amistoso:'Amistoso',diviertete:'Diviértete',schedule:'Calendario',gamecontrol:'Control de Juego',transmissionpanel:'Panel Transmisión',addtolineup:'Agregar Jugador al Lineup',gameid:'ID del juego (Calendario)',hideads:'Ocultar anuncios',standings:'Posiciones',stats:'Estadisticas',streaks:'En Racha',statslife:'Stats de Por Vida',leaders:'Lideres',leaderslife:'Lideres de Por Vida',tovsto:'To vs To',rankings:'Rankings',fantasy:'Liga de Fantasía',awards:'Premiaciones',users:'Usuarios',profiles:'Perfiles de Acceso',license:'Licencia',settings:'Configuracion',myprofile:'Mi Perfil',migrate:'Migrar datos',campeonatos:'Campeonatos',channels:'Canales en Vivo',streams:'Transmisiones',livestream:'Transmitir en vivo',livestreamsave:'Guardar transmisiones',livestreamscore:'Anotar desde la transmisión',gsimport:'Importar desde Google Sheets',sponsors:'Patrocinadores y Afiliados'};
 TITLES.videos='Videos';
 TITLES.notifications='Notificaciones';
 var curP='';var PGS={};
@@ -4861,7 +4862,7 @@ function toggleSidebar(){
 function restoreSidebar(){
   try{if(localStorage.getItem('vsp_sb')==='1'){_sbCollapsed=false;toggleSidebar();}}catch(e){}
 }
-function initPGS(){PGS={dashboard:pgDash,tournaments:pgTour,teams:pgTeams,amistoso:pgAmistoso,diviertete:pgDiv,schedule:pgSched,gamecontrol:pgGC,standings:pgStand,stats:pgStats,streaks:pgStreaks,statslife:pgStatsLife,leaders:pgLead,leaderslife:pgLeadLife,tovsto:pgToVsTo,rankings:pgRankings,fantasy:pgFantasy,awards:pgAwards,users:pgUsers,profiles:pgProfiles,license:pgLic,settings:pgSet,myprofile:pgMyProfile,channels:pgChannels,streams:pgStreams,gsimport:pgGSImport,sponsors:pgSponsors,notifications:pgNotif,videos:pgVideos,migrate:pgMigrate};}
+function initPGS(){PGS={dashboard:pgDash,tournaments:pgTour,teams:pgTeams,amistoso:pgAmistoso,diviertete:pgDiv,schedule:pgSched,gamecontrol:pgGC,standings:pgStand,stats:pgStats,streaks:pgStreaks,statslife:pgStatsLife,leaders:pgLead,leaderslife:pgLeadLife,tovsto:pgToVsTo,rankings:pgRankings,fantasy:pgFantasy,awards:pgAwards,users:pgUsers,profiles:pgProfiles,license:pgLic,settings:pgSet,myprofile:pgMyProfile,channels:pgChannels,streams:pgStreams,gsimport:pgGSImport,sponsors:pgSponsors,notifications:pgNotif,videos:pgVideos,migrate:pgMigrate,campeonatos:pgCampeonatos};}
 // ── Zoom de tablas ──────────────────────────────────────────────────────
 // Permite al usuario alejar (o acercar) el contenido de TODAS las tablas
 // (.tw table) de la app, para poder ver todas las columnas sin depender
@@ -5194,7 +5195,7 @@ function rcRun(fn){
   try{return fn();}finally{if(own)_RC=null;}
 }
 // Activa el cache en cada pasada de render de los modulos que mas lo necesitan (misma funcion, mismos argumentos).
-['pgStats','pgStreaks','pgStatsLife','pgLead','pgLeadLife','pgRankings','pgAwards','awardCandidates','allStarCandidates','pgFeaturedByDate'].forEach(function(n){
+['pgStats','pgStreaks','pgStatsLife','pgLead','pgLeadLife','pgRankings','pgAwards','openAwardM','reloadAwardPlayers','awardCandidates','allStarCandidates','pgFeaturedByDate'].forEach(function(n){
   var f=window[n];if(typeof f!=='function')return;
   window[n]=function(){var self=this,args=arguments;return rcRun(function(){return f.apply(self,args);});};
 });
@@ -29607,6 +29608,35 @@ async function upload(file,stats){await lib();
       if(stats&&has){await save(p.id,x);ok++;}
     }catch(err){bad.push('Fila '+(i+2)+' ('+nm+'): '+err.message);}}
   players();alert(ok+' registros guardados.'+(bad.length?'\n'+bad.join('\n'):''));}
+/* ---- Campeonatos ---- */
+var CAMP={};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function champions(){var out=[];
+  visibleTournaments().forEach(function(t){
+    var map={};S.games.forEach(function(g){if(g.tournamentId!==t.id||g.phase!=='final'||(g.status!=='final'&&g.status!=='suspended'))return;
+      var k=[g.awayTeamId,g.homeTeamId].sort().join('|');var s=map[k]||(map[k]={a:g.awayTeamId,b:g.homeTeamId,wa:0,wb:0});
+      var ar=parseInt(g.awayRuns)||0,hr=parseInt(g.homeRuns)||0,w=ar>hr?g.awayTeamId:hr>ar?g.homeTeamId:null;
+      if(w===s.a)s.wa++;else if(w===s.b)s.wb++;});
+    var need=Math.ceil((parseInt(t.gamesFinal)||7)/2);
+    Object.keys(map).forEach(function(k){var s=map[k],w=s.wa>=need?s.a:s.wb>=need?s.b:null;if(!w)return;
+      var win=w===s.a?s.wa:s.wb,lose=w===s.a?s.wb:s.wa,rival=w===s.a?s.b:s.a;
+      out.push({sport:tourSportType(t)||'vitilla',year:t.year,tour:t.name,team:teamOf(w),rival:teamOf(rival),score:win+'-'+lose});});});
+  return out;}
+var SPORTS=[['vitilla','Vitilla'],['baseball','Baseball'],['softball','Softball']];
+window.campDetail=function(sp,key){var list=(CAMP[sp]||{})[key]||[];if(!list.length)return;
+  showM('<div class="mhd"><div class="mtl">'+teamLogoHtml(list[0].team,34,8)+' '+esc(list[0].team.name)+' — '+list.length+' campeonato(s)</div><button class="bx" onclick="cM()">&#10005;</button></div><div class="mbd">'
+   +list.slice().sort(function(a,b){return(parseInt(b.year)||0)-(parseInt(a.year)||0);}).map(function(c){return'<div class="card" style="margin-bottom:8px;padding:10px"><b>'+esc(c.year)+' · '+esc(c.tour)+'</b><div style="font-size:12px;color:var(--t3)">Serie Final vs '+(c.rival?esc(c.rival.name):'—')+' ('+c.score+')</div></div>';}).join('')+'</div>');};
+window.pgCampeonatos=function(){return rcRun(function(){
+  var all=champions(),yr=String(new Date().getFullYear());CAMP={};
+  var h='<div class="stl" style="margin-bottom:12px">🏆 Campeonatos</div><div class="card" style="margin-bottom:14px"><div class="chd"><div class="ctl">Campeones '+yr+'</div></div>';
+  SPORTS.forEach(function(s){var cs=all.filter(function(c){return c.sport===s[0]&&String(c.year)===yr;});
+    h+='<div style="margin:8px 0"><b>'+s[1]+'</b>'+(cs.length?cs.map(function(c){return'<div style="display:flex;align-items:center;gap:8px;padding:6px 0">'+teamLogoHtml(c.team,30,8)+'<div><b>'+esc(c.team&&c.team.name)+'</b><div style="font-size:12px;color:var(--t3)">vs '+(c.rival?esc(c.rival.name):'—')+' · '+esc(c.tour)+' ('+c.score+')</div></div></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Sin campeón este año</div>')+'</div>';});
+  h+='</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">';
+  SPORTS.forEach(function(s){var g=CAMP[s[0]]={};all.filter(function(c){return c.sport===s[0]&&c.team;}).forEach(function(c){var k=(c.team.name||'').trim().toLowerCase();(g[k]=g[k]||[]).push(c);});
+    var rows=Object.keys(g).sort(function(a,b){return g[b].length-g[a].length||a.localeCompare(b);});
+    h+='<div class="card"><div class="chd"><div class="ctl">'+s[1]+'</div></div>'+(rows.length?rows.map(function(k){var l=g[k],lg=l.slice().sort(function(a,b){return(parseInt(b.year)||0)-(parseInt(a.year)||0);})[0].team;
+      return'<div onclick="campDetail(\''+s[0]+'\',\''+esc(k).replace(/'/g,"\\'")+'\')" style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer;border-top:1px solid var(--bd,#3333)">'+teamLogoHtml(lg,30,8)+'<span style="flex:1">'+esc(lg.name)+'</span><b>'+l.length+' 🏆</b></div>';}).join(''):'<div style="font-size:12px;color:var(--t3)">Aún no hay campeonatos</div>')+'</div>';});
+  ct(h+'</div>');});};
 window.pgMigrate=function(){
   if($('hxM'))return;   // un refresco automático no borra lo que se está escribiendo
   if(!S.user||S.user.role!=='admin'){ct('<div class="card"><div class="empty">Solo el administrador.</div></div>');return;}
