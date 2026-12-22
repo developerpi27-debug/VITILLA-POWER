@@ -21313,6 +21313,13 @@ function pgLead(tid){
   var tOpts='<option value="">Todos</option>'+toursByYear().map(function(t){return'<option value="'+t.id+'" '+(_LD.tourId===t.id?'selected':'')+'>'+t.name+'</option>';}).join('');
   var _ldTh=leadersThresholdsFor(scopeTourIds,_LD.tourId,S.phaseFilter);
   var _warL=warEngineSet(gids);
+  // Variables de la liga que entran en el WAR, para mostrarlas junto al titulo de la tarjeta
+  function warLgTxt(kind){var en=_warL.engines||[];if(!en.length)return'';
+    var st=' <span style="font-size:10px;font-weight:400;color:var(--t3)">';
+    if(en.length>1)return st+'(varias ligas: cada subtorneo usa sus valores)</span>';
+    var l=en[0].lg,f2=function(v){return(+v).toFixed(2);};
+    return st+'('+(kind==='pit'?'Const. FIP '+f2(l.cFIP)+' · Carr/inn liga '+f2(l.ra)+' · R/CL '+f2(l.rer)+' · Carr/victoria '+f2(l.rpw)+' · Inn/juego '+f2(l.ipg)
+      :'wOBA liga '+(+l.woba).toFixed(3)+' · Ajuste carreras '+f2(l.f)+' · Carr/victoria '+f2(l.rpw))+')</span>';}
   function getWarBat(ids){return _warL.bat(ids).war;}
   function getWarPit(ids){return _warL.pit(ids).war;}
   function getVB(ids){var pe=evs.filter(function(e){return ids.indexOf(e.batterId)>=0;});return pe.filter(function(e){return['BB','HBP','SAC','OJ','SB','WP','BK','PB','AT'].indexOf(e.type)<0;}).length;}
@@ -21393,7 +21400,7 @@ function pgLead(tid){
       c.push(role==='CL'?pitCard('&#128274; Salvamentos'+sfx,getSV,null,false,false,false,pool,0):pitCard('&#127942; Victorias'+sfx,getWins,null,false,false,false,pool,0));
       c.push(pitCard('&#127744; Ponches K'+sfx,getKp,null,false,false,false,pool,0));
       c.push(pitCard('&#128202; WHIP'+sfx,getWHIP,function(v){return v.toFixed(2);},true,false,true,pool,minIPv));
-      c.push(pitCard('&#127775; WAR'+sfx,getWarPit,function(v){return v.toFixed(2);},false,true,false,pool,0));
+      c.push(pitCard('&#127775; WAR'+sfx+warLgTxt('pit'),getWarPit,function(v){return v.toFixed(2);},false,true,false,pool,0));
       c.push(pitCard('&#9203; IP'+sfx,getIP,function(v){return v.toFixed(1);},false,true,false,pool,0));
       c.push(pitCard('&#127919; AVG contra'+sfx,getBAA,function(v){return v.toFixed(3);},true,false,true,pool,minIPv));
       return'<div style="font-size:11px;font-weight:700;color:var(--t3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px">'+title+'</div><div class="g3" style="margin-bottom:18px">'+c.join('')+'</div>';
@@ -21418,7 +21425,7 @@ function pgLead(tid){
     +_minAlertHtml()
     +'<div style="font-size:11px;font-weight:700;color:var(--t3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px">&#127952; Bateo</div>'
     +'<div class="g3" style="margin-bottom:18px">'
-    +lCard('&#127775; WAR (bateo)',topN(getWarBat,10),function(v){return v.toFixed(2);},function(){return fullN(getWarBat);})
+    +lCard('&#127775; WAR (bateo)'+warLgTxt('bat'),topN(getWarBat,10),function(v){return v.toFixed(2);},function(){return fullN(getWarBat);})
     +lCard('&#128202; OPS',topN(getOPS,10,true),function(v){return v.toFixed(3);},function(){return fullN(getOPS,true);})+lCard('&#128200; SLG',topN(getSLG,10,true),function(v){return v.toFixed(3);},function(){return fullN(getSLG,true);})+lCard('&#127952; AVG',topN(getAvg,10,true),function(v){return v.toFixed(3);},function(){return fullN(getAvg,true);})+lCard('&#128165; HR',topN(getHR),null,function(){return fullN(getHR);})+lCard('&#127919; RBI',topN(getRBI),null,function(){return fullN(getRBI);})
     +lCard('&#127939; Hits',topN(getH),null,function(){return fullN(getH);})+lCard('&#9889; 2B',topN(get2B),null,function(){return fullN(get2B);})+lCard('&#128293; 3B',topN(get3B),null,function(){return fullN(get3B);})+lCard('&#128309; BB',topN(getBB),null,function(){return fullN(getBB);})+lCard('&#128168; SB',topN(getSB),null,function(){return fullN(getSB);})+lCard('&#127937; Carreras Anotadas',topN(getR),null,function(){return fullN(getR);})
     +'</div>'
@@ -25228,7 +25235,7 @@ function warOneTour(gids){
     else if(t==='OJ'&&e.subData&&e.subData.cs)T.cs++;
     if(e.errorFielderId)T.errs++;
   });
-  var ipLg=sumIP(pevs);
+  var ipLg=ipR(sumIP(pevs));   // innings reales (12.2 = 12 y 2/3)
   pevs.forEach(function(e){T.r+=parseInt(e.r)||0;T.er+=parseInt(e.er)||0;T.hrA+=parseInt(e.hr)||0;T.bbA+=parseInt(e.bb)||0;T.kA+=parseInt(e.k)||0;});
   var paLg=T.ab+T.bb+T.sac;
   var denLg=T.ab+(T.bb-T.ibb);
@@ -25255,11 +25262,11 @@ function warOneTour(gids){
     if(!has){arr.sort(function(a,b){return String(a.timestamp||'')<String(b.timestamp||'')?-1:1;});startSet.add(arr[0].gameId+'|'+arr[0].pitcherId);}});
   var ipg=(G>0&&ipLg>0)?ipLg/(2*G):7;
   var fipLgCore=13*T.hrA+3*T.bbA-2*T.kA;
-  var cFIP=ipLg>0?(T.er/ipLg)-(fipLgCore/ipLg):0;
+  var cFIP=ipLg>0?9*(T.er/ipLg)-(fipLgCore/ipLg):0;   // constante FIP en escala por 9 innings (13/3/2 estan calibrados asi)
   var rer=T.er>0?T.r/T.er:1;
   var lgRApIP=ipLg>0?T.r/ipLg:0;
   var eng={
-    lg:{G:G,pa:paLg,woba:lgW,f:f,rpw:rpw,ipg:ipg,cFIP:cFIP},
+    lg:{G:G,pa:paLg,woba:lgW,f:f,rpw:rpw,ipg:ipg,cFIP:cFIP,rer:rer,ra:lgRApIP},
     bat:function(ids){
       var pe=pool.pe(ids);if(!pe.length)return warZero();
       var ab=0,h1=0,h2=0,h3=0,hr=0,bb=0,ibb=0,sac=0,sb=0,cs=0;
@@ -25292,10 +25299,11 @@ function warOneTour(gids){
       var ip=sumIP(pl);if(!(ip>0))return warZero();
       var hrA=0,bbA=0,kA=0,gs=0;
       pl.forEach(function(e){hrA+=parseInt(e.hr)||0;bbA+=parseInt(e.bb)||0;kA+=parseInt(e.k)||0;if(startSet.has(e.gameId+'|'+e.pitcherId))gs++;});
-      var fipRA=(((13*hrA+3*bbA-2*kA)/ipR(ip))+cFIP)*rer;
-      var raa=(lgRApIP-fipRA)*ip;
+      var ipr=ipR(ip);
+      var fipRA=(((13*hrA+3*bbA-2*kA)/ipr+cFIP)/9)*rer;   // FIP por 9 -> carreras por inning
+      var raa=(lgRApIP-fipRA)*ipr;
       var gsr=gs/pl.length,rate=0.03*(1-gsr)+0.12*gsr;
-      var repl=(ip/(ipg>0?ipg:7))*rate;
+      var repl=(ipr/(ipg>0?ipg:7))*rate;
       return{war:raa/rpw+repl,raa:raa,repl:repl,ip:ip,wraa:0,wsb:0,pos:0,fld:0,pa:0};
     }
   };
