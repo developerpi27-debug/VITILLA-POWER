@@ -21349,7 +21349,7 @@ function pgLead(tid){
   }
   function pitCard(ttl,fn,fmt,asc,skipExtra,applyMin,pool,minIPv){
     fmt=fmt||function(v){return v;};
-    var allItems=(pool||players).map(function(p){var ip=getIP(p.ids);return{p:p,val:fn(p.ids),tm:teamOf(p.teamId),ip:ip};}).filter(function(x){return x.val<99&&(asc?x.val>=0:x.val>0)&&(!applyMin||!minIPv||x.ip>=minIPv);}).sort(function(a,b){return asc?a.val-b.val:b.val-a.val;});
+    var allItems=(pool||players).map(function(p){var ip=getIP(p.ids);return{p:p,val:fn(p.ids),tm:teamOf(p.teamId),ip:ip};}).filter(function(x){return(!asc||x.val<99)&&(asc?x.val>=0:x.val>0)&&(!applyMin||!minIPv||x.ip>=minIPv);}).sort(function(a,b){return asc?a.val-b.val:b.val-a.val;});
     var items=allItems.slice(0,10);
     var cardKey='lead_'+(_leadCardSeq++);
     window._leaderFullData[cardKey]={ttl:ttl,items:allItems,fmt:fmt,nameOf:function(x){return'#'+(x.p.number||'?')+' '+x.p.name;},teamOf:function(x){return(x.p.teamNames&&x.p.teamNames.length>1)?x.p.teamNames.join(', '):(x.tm?x.tm.name:'&mdash;');},extraOf:skipExtra?null:function(x){return x.ip.toFixed(1)+' IP';},extraLabel:skipExtra?null:'IP'};
@@ -21732,7 +21732,7 @@ function pgLeadLife(){
   function cBAA(ids){var pe=evs.filter(function(e){return ids.indexOf(e.pitcherId)>=0;});var ab=pe.filter(function(e){return['BB','HBP','SAC','OJ','SB','WP','BK','PB','AT'].indexOf(e.type)<0;}).length;var h=pe.filter(function(e){return['H1','H2','H3','HR'].indexOf(e.type)>=0;}).length;return ab>0?h/ab:99;}
   function pitLifeCard(ttl,fn,fmt,asc,skipExtra,applyMin,pool,minIPv){
     fmt=fmt||function(v){return v;};
-    var allItems=(pool||careerPlayers2).map(function(cp){var ip=cIP(cp.ids);return{cp:cp,val:fn(cp.ids),ip:ip};}).filter(function(x){return x.val<99&&(asc?x.val>=0:x.val>0)&&(!applyMin||!minIPv||x.ip>=minIPv);}).sort(function(a,b){return asc?a.val-b.val:b.val-a.val;});
+    var allItems=(pool||careerPlayers2).map(function(cp){var ip=cIP(cp.ids);return{cp:cp,val:fn(cp.ids),ip:ip};}).filter(function(x){return(!asc||x.val<99)&&(asc?x.val>=0:x.val>0)&&(!applyMin||!minIPv||x.ip>=minIPv);}).sort(function(a,b){return asc?a.val-b.val:b.val-a.val;});
     var items=allItems.slice(0,10);
     var cardKey='leadlife_'+(_leadLifeCardSeq++);
     window._leaderFullData[cardKey]={ttl:ttl,items:allItems,fmt:fmt,nameOf:function(x){return'#'+(x.cp.number||'?')+' '+x.cp.name;},teamOf:function(x){return x.cp.teams.join(', ');},extraOf:skipExtra?null:function(x){return x.ip.toFixed(1)+' IP';},extraLabel:skipExtra?null:'IP'};
