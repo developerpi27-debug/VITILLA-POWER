@@ -25223,6 +25223,8 @@ function warOneTour(gids){
   if(_warCache[key])return _warCache[key];
   var ks=Object.keys(_warCache);if(ks.length>60)_warCache={};
   var gset=new Set(gids),G=gids.length;
+  // Los juegos migrados son "juegos de un equipo" (hist_...): dos de ellos equivalen a un juego real
+  var nHist=gids.filter(function(x){return String(x).indexOf('hist_')===0;}).length;G=(G-nHist)+nHist/2;
   var pool=awPool(gids),evs=pool.evs,pevs=pool.pevs;
   // ── totales de la liga (bateo)
   var T={ab:0,h1:0,h2:0,h3:0,hr:0,bb:0,ibb:0,sac:0,sb:0,cs:0,r:0,er:0,hrA:0,bbA:0,kA:0,errs:0};
@@ -29544,12 +29546,16 @@ var BAT=['JJ','VB','H1','H2','H3','HR','CI','CA','BB','HBP','SAC','K','SB'],PIT=
 var HEAD=['jugadorId','numero','nombre','posicion','batea','lanza'].concat(BAT,PIT);
 function N(v){return Math.max(0,parseInt(v,10)||0);}
 function load(){return api('getHistStats',{}).then(function(r){if(r&&r.ok){H=r.items||[];ready=1;got=1;}});}
-function virt(){var g=[],e=[],p=[],l=[];H.forEach(function(r){
+function virt(){var g=[],e=[],p=[],l=[],grp={};
+  function gk(r){return r.team_id+'_'+r.tournament_id+'_'+r.year;}
+  H.forEach(function(r){var d=r.data||{},n=Math.max(N(d.JJ),N(d.PJ),N(d.W)+N(d.L)+N(d.S),1),k=gk(r);if(!grp[k]||grp[k]<n)grp[k]=n;});
+  var made={};
+  H.forEach(function(r){
   var d=r.data||{},id=r.player_id,hits=N(d.H1)+N(d.H2)+N(d.H3)+N(d.HR);
   if(!S.players.some(function(x){return x.id===id;}))return;
   var th=ipToThirds(d.IP||0),dec=N(d.W)+N(d.L)+N(d.S),hasP=th||N(d.PJ)||dec;
-  var nb=Math.max(N(d.JJ),1),np=hasP?Math.max(N(d.PJ),dec,1):0,gid=[];
-  for(var i=0;i<Math.max(nb,np);i++){gid.push('hist_'+r.id+'_'+i);g.push({id:gid[i],tournamentId:r.tournament_id,date:r.year+'-06-15',totalInnings:N(d.INN)||undefined,phase:'regular',status:'final',awayTeamId:'',homeTeamId:''});}
+  var nb=Math.max(N(d.JJ),1),np=hasP?Math.max(N(d.PJ),dec,1):0,gid=[],k=gk(r);
+  for(var i=0;i<grp[k];i++){gid.push('hist_'+k+'_'+i);if(!made[gid[i]]){made[gid[i]]=1;g.push({id:gid[i],tournamentId:r.tournament_id,date:r.year+'-06-15',totalInnings:N(d.INN)||undefined,phase:'regular',status:'final',awayTeamId:'',homeTeamId:''});}}
   for(var q=0;q<N(d.JJ);q++)l.push({gameId:gid[q],teamId:r.team_id,players:[{playerId:id}]});
   var n=0;function add(type,c){for(var j=0;j<c;j++,n++)e.push({id:'he'+r.id+n,gameId:gid[n%nb],batterId:id,battingTeamId:r.team_id,type:type,rbi:0,inning:1,half:'top',outs:0,timestamp:0});}
   var first=e.length;
