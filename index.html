@@ -29660,12 +29660,23 @@ window.pgMigrate=function(){
   if(!S.user||S.user.role!=='admin'){ct('<div class="card"><div class="empty">Solo el administrador.</div></div>');return;}
   ct('<div id="hxM"></div>');load().catch(function(){}).then(function(){
   var m=$('hxM');if(!m)return;
-  m.innerHTML='<div style="max-width:520px;margin:auto;display:grid;gap:8px"><h3>Migrar jugadores y estadísticas</h3><p>Escribe los totales del jugador, de un juego o de la temporada completa.</p><label>Torneo<select id="hxS" style="width:100%">'+opt(S.tournaments)+'</select></label><label>Equipo<select id="hxT" style="width:100%"></select></label><label>Año<input id="hxY" type="number" style="width:100%"></label><button id="hxD">Descargar plantilla (Excel)</button><label>Cargar archivo (xlsx, csv, txt)<input id="hxU" type="file" accept=".xlsx,.xls,.csv,.txt"></label><label><input id="hxC" type="checkbox" checked> Incluir estadísticas del archivo</label><hr><label>Carga manual: jugador<select id="hxP" style="width:100%"></select></label><div id="hxF" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><button id="hxG">Guardar estadísticas</button><button id="hxB">Borrar estas estadísticas</button></div>';
+  m.innerHTML='<div style="max-width:520px;margin:auto;display:grid;gap:8px"><h3>Migrar jugadores y estadísticas</h3><p>Escribe los totales del jugador, de un juego o de la temporada completa.</p><label>Torneo<select id="hxS" style="width:100%">'+opt(S.tournaments)+'</select></label><label>Equipo<select id="hxT" style="width:100%"></select></label><label>Año<input id="hxY" type="number" style="width:100%"></label><button id="hxD">Descargar plantilla (Excel)</button><label>Cargar archivo (xlsx, csv, txt)<input id="hxU" type="file" accept=".xlsx,.xls,.csv,.txt"></label><label><input id="hxC" type="checkbox" checked> Incluir estadísticas del archivo</label><hr><label>Carga manual: jugador<select id="hxP" style="width:100%"></select></label><div id="hxF" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"></div><button id="hxG">Guardar estadísticas</button><button id="hxB">Borrar estas estadísticas</button><hr><b>Picks de Fantasía</b><button id="hxR">Revisar picks del torneo elegido</button><div id="hxDr"></div></div>';
   function run(fn){return function(){Promise.resolve().then(fn).catch(function(e){alert(e.message||'Error');});};}
   $('hxS').onchange=teams;$('hxT').onchange=players;$('hxY').onchange=$('hxP').onchange=form;
   $('hxD').onclick=run(template);$('hxU').onchange=run(async function(){var f=$('hxU').files[0];$('hxU').value='';if(f)await upload(f,$('hxC').checked);});
   $('hxG').onclick=run(async function(){var d={};BAT.concat(PIT).forEach(function(c){d[c]=$('hx_'+c).value.trim();});await save($('hxP').value,d);alert('Guardado');});
   $('hxB').onclick=run(async function(){var r=rowOf($('hxP').value);if(!r)return;var x=await api('deleteHistStat',{id:r.id});if(!x.ok)throw Error(x.error);await load();form();});
+  function draftView(){api('fantasyDraftAdmin',{mode:'list',tournamentId:$('hxS').value}).then(function(r){
+    if(!r||!r.ok)throw Error(r&&r.error||'Error');
+    var tids=S.teams.filter(function(t){return t.tournamentId===$('hxS').value;}).map(function(t){return t.id;}),taken={};
+    r.contests.forEach(function(c){c.users.forEach(function(u){u.picks.forEach(function(p){taken[p.id]=1;});});});
+    var free=S.players.filter(function(p){return tids.indexOf(p.teamId)>=0&&!taken[p.id];}).sort(function(a,b){return a.name.localeCompare(b.name);});
+    var fo=free.map(function(p){return'<option value="'+p.id+'">'+esc(p.name)+' ('+esc(p.position||'')+')</option>';}).join('');
+    $('hxDr').innerHTML=r.contests.map(function(c){return'<div class="card" style="margin-top:8px"><b>'+esc(c.kind+' '+c.phase+' '+c.day)+'</b> · '+esc(c.status)+c.users.map(function(u){
+      return'<div style="margin-top:8px"><b>'+esc(u.name)+'</b> ('+u.picks.length+')'+(u.done?' · guardó':'')+'<select data-c="'+esc(c.contest)+'" data-u="'+u.userId+'" class="hxPk" style="width:100%">'+u.picks.map(function(p){return'<option value="'+p.id+'">'+(p.missing?'⚠ ':'')+esc(p.name)+' '+esc(p.position)+'</option>';}).join('')+'</select><select class="hxNw" style="width:100%"><option value="">— Liberar (quitar) —</option>'+fo+'</select><button class="hxAp">Aplicar</button></div>';}).join('')+'</div>';}).join('')||'No hay drafts en este torneo.';
+    Array.prototype.forEach.call(document.querySelectorAll('.hxAp'),function(b){b.onclick=run(async function(){var a=b.parentNode.querySelector('.hxPk'),n=b.parentNode.querySelector('.hxNw');
+      var x=await api('fantasyDraftAdmin',{mode:'edit',contest:a.dataset.c,userId:a.dataset.u,remove:a.value,add:n.value});if(!x.ok)throw Error(x.error);alert('Listo');draftView();});});}).catch(function(e){alert(e.message);});}
+  $('hxR').onclick=draftView;
   teams();});}
 })();
 </script>
