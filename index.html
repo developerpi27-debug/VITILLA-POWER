@@ -29664,12 +29664,16 @@ function mvApply(t){var e=mvEff(t);
   var b=t.el.querySelector('.mvm');if(b)b.textContent=e?'🔊':'🔇';}
 function mvLayout(){var g=$('mvG');if(!g)return;var n=MV.tiles.length,p=innerWidth<innerHeight,c=n<=1?1:p?2:n<=4?2:n<=9?3:4;
   g.style.gridTemplateColumns='repeat('+c+',minmax(0,1fr))';
+  // Horizontal: los cuadros se estiran para ocupar toda la altura disponible; vertical: 16:9 con scroll
+  g.style.gridTemplateRows=p?'':'repeat('+Math.max(1,Math.ceil(n/c))+',minmax(110px,1fr))';
+  g.style.alignContent=p?'start':'stretch';
+  MV.tiles.forEach(function(t){t.el.style.aspectRatio=p?'16/9':'auto';t.el.style.height=p?'':'100%';});
   var e=$('mvE');if(e)e.style.display=n?'none':'block';}
 function mvAdd(id){var c=chChannel(id),em=c&&liveEmbed(c.url);if(!em||MV.tiles.some(function(t){return t.id===id;}))return;
   var yt=em.kind==='iframe'&&/youtube/.test(em.src),t={id:id,kind:em.kind==='iframe'?'iframe':'video',yt:yt,muted:true,vol:1,el:document.createElement('div')};
-  t.el.style.cssText='position:relative;background:#000;border-radius:8px;overflow:hidden;aspect-ratio:16/9';
+  t.el.style.cssText='position:relative;background:#000;border-radius:8px;overflow:hidden;min-height:0';
   var src=yt?em.src+'&mute=1&enablejsapi=1':em.src;
-  t.el.innerHTML=(em.kind==='iframe'?'<iframe src="'+nfEsc(src)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>':'<video playsinline muted autoplay style="width:100%;height:100%;background:#000"></video>')
+  t.el.innerHTML=(em.kind==='iframe'?'<iframe src="'+nfEsc(src)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen style="width:100%;height:100%;border:0"></iframe>':'<video playsinline muted autoplay style="width:100%;height:100%;background:#000;object-fit:contain"></video>')
    +'<div style="position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:4px 6px;background:linear-gradient(transparent,#000c);color:#fff;font-size:11px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+nfEsc(c.name)+'</span><button class="mvm" style="background:none;border:0;color:#fff;font-size:16px">🔇</button><input class="mvv" type="range" min="0" max="1" step="0.05" value="1" style="width:60px"'+(t.kind==='iframe'&&!yt?' disabled title="Este canal no permite controlar el audio"':'')+'><button class="mvf" style="background:none;border:0;color:#fff;font-size:16px">⛶</button><button class="mvx" style="background:none;border:0;color:#fff;font-size:16px">✕</button></div>';
   t.el.querySelector('.mvm').onclick=function(){t.muted=!t.muted;if(!t.muted&&MV.excl)MV.tiles.forEach(function(o){if(o!==t){o.muted=true;mvApply(o);}});mvApply(t);};
   t.el.querySelector('.mvv').oninput=function(){t.vol=+this.value;t.muted=false;mvApply(t);};
@@ -29683,13 +29687,15 @@ function mvRemove(id){MV.tiles=MV.tiles.filter(function(t){if(t.id!==id)return t
 function mvList(){var s=$('mvS');if(!s)return;s.innerHTML='<option value="">+ Agregar canal…</option>'+(S.channels||[]).filter(function(c){return liveEmbed(c.url)&&!MV.tiles.some(function(t){return t.id===c.id;});}).map(function(c){return'<option value="'+nfEsc(c.id)+'">'+nfEsc(c.name)+'</option>';}).join('');}
 window.chMultiClose=function(){MV.tiles.slice().forEach(function(t){mvRemove(t.id);});if(MV.ov){MV.ov.remove();MV.ov=null;}removeEventListener('resize',mvLayout);};
 window.chMultiOpen=function(first){if(MV.ov)return;var o=MV.ov=document.createElement('div');
-  o.style.cssText='position:fixed;inset:0;z-index:9998;background:#0b1220;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom)';
-  o.innerHTML='<div style="display:flex;align-items:center;gap:6px;padding:6px 0;flex-wrap:wrap"><b>▦ Multivista</b><select id="mvS" style="flex:1;min-width:120px"></select><button id="mvA">'+(MV.mAll?'🔇':'🔊')+' Todo</button><input id="mvM" type="range" min="0" max="1" step="0.05" value="'+MV.master+'" style="width:80px" title="Volumen general"><label style="font-size:11px"><input id="mvX" type="checkbox" '+(MV.excl?'checked':'')+'> Audio exclusivo</label><button id="mvC">✕ Cerrar</button></div><div id="mvG" style="flex:1;overflow:auto;display:grid;gap:6px;align-content:start"></div><div id="mvE" style="text-align:center;color:#9ca3af;padding:40px 10px">Agrega canales para verlos a la vez. Cada cuadro tiene su propio audio.</div>';
+  o.style.cssText='position:fixed;inset:0;z-index:9998;background:#0b1220;color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom);height:100dvh;box-sizing:border-box';
+  o.innerHTML='<div style="display:flex;align-items:center;gap:6px;padding:6px 0;flex-wrap:wrap"><b>▦ Multivista</b><select id="mvS" style="flex:1;min-width:120px"></select><button id="mvA">'+(MV.mAll?'🔇':'🔊')+' Todo</button><input id="mvM" type="range" min="0" max="1" step="0.05" value="'+MV.master+'" style="width:80px" title="Volumen general"><label style="font-size:11px"><input id="mvX" type="checkbox" '+(MV.excl?'checked':'')+'> Audio exclusivo</label><button id="mvF">⛶</button><button id="mvC">✕ Cerrar</button></div><div id="mvG" style="flex:1;min-height:0;overflow:auto;display:grid;gap:6px"></div><div id="mvE" style="text-align:center;color:#9ca3af;padding:40px 10px">Agrega canales para verlos a la vez. Cada cuadro tiene su propio audio.</div>';
   document.body.appendChild(o);addEventListener('resize',mvLayout);
   $('mvS').onchange=function(){if(this.value)mvAdd(this.value);};
   $('mvA').onclick=function(){MV.mAll=!MV.mAll;this.textContent=(MV.mAll?'🔇':'🔊')+' Todo';MV.tiles.forEach(mvApply);};
   $('mvM').oninput=function(){MV.master=+this.value;MV.tiles.forEach(mvApply);};
   $('mvX').onchange=function(){MV.excl=this.checked;};$('mvC').onclick=chMultiClose;
+  $('mvF').onclick=function(){var d=document,fs=d.fullscreenElement||d.webkitFullscreenElement;try{if(fs)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(o.requestFullscreen||o.webkitRequestFullscreen).call(o);}catch(e){}};
+  addEventListener('orientationchange',function(){setTimeout(mvLayout,300);});
   mvList();mvLayout();if(typeof first==='string'&&first)mvAdd(first);};
 var _pc=window.pgChannels;if(typeof _pc==='function')window.pgChannels=function(){var r=_pc.apply(this,arguments);
   var t=[].filter.call(document.querySelectorAll('.stl'),function(x){return/Canales en Vivo/.test(x.textContent);})[0];
