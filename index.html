@@ -29631,7 +29631,10 @@ var CAMP={};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function tourLbl(t){var p=S.parentTournaments.filter(function(x){return x.id===t.parentTournamentId;})[0],pn=p&&p.name||'';return pn&&pn!==t.name?pn+' · '+t.name:t.name;}
 function champions(){var out=[];
-  visibleTournaments().forEach(function(t){
+  // Independiente del filtro de deporte de la app: se leen todos los torneos visibles y solo se limita a los deportes que el usuario puede ver
+  var sf=S.sportFilter,tours;S.sportFilter='';try{tours=visibleTournaments();}finally{S.sportFilter=sf;}
+  var okSp=availableSports();
+  tours.filter(function(t){return okSp.indexOf(tourSportType(t)||'vitilla')>=0;}).forEach(function(t){
     var map={};S.games.forEach(function(g){if(g.tournamentId!==t.id||g.phase!=='final'||(g.status!=='final'&&g.status!=='suspended'))return;
       var k=[g.awayTeamId,g.homeTeamId].sort().join('|');var s=map[k]||(map[k]={a:g.awayTeamId,b:g.homeTeamId,wa:0,wb:0});
       var ar=parseInt(g.awayRuns)||0,hr=parseInt(g.homeRuns)||0,w=ar>hr?g.awayTeamId:hr>ar?g.homeTeamId:null;
