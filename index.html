@@ -23500,14 +23500,17 @@ function _favIsVisitor(){return !S.user||S.user.role==='public';}
 function _favLocalLoad(){try{var a=JSON.parse(localStorage.getItem('vp_fav_players')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}}
 function _favLocalSave(){try{localStorage.setItem('vp_fav_players',JSON.stringify(Object.keys(_MYF.favs)));}catch(e){}}
 function _myfOwner(){return (S.user&&S.user.role!=='public')?String(S.user.id):'visitor';}
+// Concurso (fase o dia) de la plantilla que se esta viendo: los avisos de Fantasy se guardan por concurso
+function _fnContest(){return(typeof _FN!=='undefined'&&_FN.tid)?(_FN.kind==='dia'?_FN.tid+'|dia|'+_FN.day:_FN.tid+'|fase|'+(/^(playoff|divchamp|final)$/.test(_FN.phase)?'playoff':'regular')):'';}
 async function ensureMyFollows(force){
+  var _c=_fnContest();if(_MYF.contest!==_c){_MYF.contest=_c;_MYF.loaded=false;}
   if(_MYF.owner!==_myfOwner()){_MYF.owner=_myfOwner();_MYF.loaded=false;_MYF.favs={};_MYF.fan={};_MYF.all=false;}   // cambio de usuario/visitante: se recarga
   if((_MYF.loaded&&!force)||_MYF.loading)return;
   _MYF.loading=true;
   try{
     var visitor=_favIsVisitor(),tk=_favTok();
     if(visitor&&!tk){_MYF.favs={};_favLocalLoad().forEach(function(id){_MYF.favs[id]=true;});_MYF.loaded=true;_MYF.loading=false;return;}   // sin token: solo local
-    var r=await api('getMyPlayerFollows',{token:tk});
+    var r=await api('getMyPlayerFollows',{token:tk,contest:_fnContest()});
     if(r&&r.ok){
       _MYF.favs={};(r.favs||[]).forEach(function(id){_MYF.favs[id]=true;});
       _MYF.fan={};((r.fantasy&&r.fantasy.ids)||[]).forEach(function(id){_MYF.fan[id]=true;});
@@ -23562,13 +23565,13 @@ function fnAlertHtml(pid){
     +'<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" '+(all?'checked ':'')+'onchange="toggleFanAlertAll(this.checked)"> &#128276; De todos mis jugadores</label></div>';
 }
 async function toggleFanAlert(pid,on){
-  var r=await api('setPlayerFollow',{kind:'fantasy',playerId:pid,on:!!on});
+  var r=await api('setPlayerFollow',{kind:'fantasy',playerId:pid,on:!!on,contest:_fnContest()});
   if(r&&r.ok){if(on)_MYF.fan[pid]=true;else delete _MYF.fan[pid];toast(on?'Te avisaremos de cada turno de este jugador':'Avisos de este jugador desactivados','success');if(on)favEnsurePush();}
   else{toast((r&&r.error)||'No se pudo guardar, intenta de nuevo','error');}
   fnRender();
 }
 async function toggleFanAlertAll(on){
-  var r=await api('setFantasyAlertsAll',{on:!!on});
+  var r=await api('setFantasyAlertsAll',{on:!!on,contest:_fnContest()});
   if(r&&r.ok){_MYF.all=!!on;toast(on?'Te avisaremos de cada turno de todos tus jugadores de Fantasy':'Avisos generales de Fantasy desactivados','success');if(on)favEnsurePush();}
   else toast((r&&r.error)||'No se pudo guardar, intenta de nuevo','error');
   fnRender();
@@ -24674,6 +24677,7 @@ function fnChallengesTab(d,mine){
   return h;
 }
 function fnRender(){
+  if(typeof _MYF!=='undefined'&&_MYF.contest!==_fnContest()&&!_MYF.loading){ensureMyFollows(true).then(function(){fnRender();});}
   var sel=fnResolveSel(),d=_FN.data;
   var mine=d?d.teams.filter(function(x){return x.isMine;})[0]:null;
   function sOpt(arr,cur,val,lbl){return arr.map(function(x){var v=val(x);return'<option value="'+fnEsc(v)+'" '+(String(v)===String(cur)?'selected':'')+'>'+fnEsc(lbl(x))+'</option>';}).join('');}
